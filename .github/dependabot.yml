@@ -3,9 +3,9 @@ updates:
   - package-ecosystem: bun
     directory: /web
     schedule:
-      interval: weekly
+      interval: daily
     cooldown:
-      default-days: 7
+      default-days: 3
     ignore:
       # Pyodide 314 ships its runtime as pyodide.asm.mjs only, while the sandbox's classic worker loads pyodide.asm.js
       # through importScripts (src/sandbox/frame/py-worker.ts). Moving to it is a reviewed change of the sandbox loader
@@ -18,9 +18,9 @@ updates:
   - package-ecosystem: cargo
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
     cooldown:
-      default-days: 7
+      default-days: 3
     groups:
       # The RustCrypto crates share the digest and cipher traits and must move together, majors included.
       rustcrypto:
@@ -46,9 +46,9 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
     cooldown:
-      default-days: 7
+      default-days: 3
     groups:
       actions-minor-patch:
         update-types: [minor, patch]
