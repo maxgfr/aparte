@@ -3,3 +3,8 @@ rules:
   # The reusable workflows called with `./` are this repository's own, at the commit being run.
   self-repository:
     disable: true
+  # Dependabot waits three days before proposing a release (`cooldown.default-days: 3` in dependabot.yml), the
+  # owner's policy across repositories; zizmor's own default asks for seven.
+  dependabot-cooldown:
+    config:
+      days: 3
