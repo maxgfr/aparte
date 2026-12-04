@@ -15,6 +15,13 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+        # GitHub runs no security updates for Bun (the npm_and_yarn job it starts for an
+        # alert cannot edit bun.lock), so a security fix only arrives as a version update.
+        # Keep the sanitizer out of the group so that fix comes as its own pull request
+        # and does not wait for every other update to pass CI.
+        patterns: ['*']
+        exclude-patterns:
+          - dompurify
   - package-ecosystem: cargo
     directory: /
     schedule:
