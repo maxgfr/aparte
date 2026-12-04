@@ -12,8 +12,8 @@
     }
   },
   "mermaid": {
-    "version": "12.2.0",
-    "url": "https://cdn.jsdelivr.net/npm/mermaid@12.2.0/dist/mermaid.min.js",
-    "sha256": "a8a6a6f805b074a8261a2825c86f99c8054acb3b35f50bb7e24a4f9f2c3c3b9f"
+    "version": "12.4.0",
+    "url": "https://cdn.jsdelivr.net/npm/mermaid@12.4.0/dist/mermaid.min.js",
+    "sha256": "c0891e4c0413d0710ad193b431d8cbbe9d031636e51c467d11daa4721ba22094"
   }
 }
