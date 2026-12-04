@@ -12,6 +12,16 @@ updates:
       # and of runtime-lock.json; 0.29.x patches still come in.
       - dependency-name: pyodide
         versions: ['>=1.0.0']
+      # The in-browser models are pinned for one WebLLM release (bun run pin:models), from llm-models' extract of that
+      # same release, and the pins refuse any other. llm-models still describes 0.2.86, and 0.2.89 splits the engine
+      # into new runtime packages: moving past it is a reviewed re-pin once llm-models describes the new release.
+      - dependency-name: '@mlc-ai/web-llm'
+        versions: ['>0.2.86']
+      # The Firefox build of Playwright 1.65 (1.65.1 and 1.65.2) crashes its content process (SIGSEGV) once a vault
+      # is created or protected: 19 firefox-desktop end-to-end specs fail with "Page crashed", in CI and locally
+      # alike, and 1.64.1 passes them all. 1.66 comes back as a normal update.
+      - dependency-name: '@playwright/test'
+        versions: ['1.65.x']
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
