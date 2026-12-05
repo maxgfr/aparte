@@ -17,7 +17,7 @@
     "@zxcvbn-ts/language-common": "4.2.0",
     "@zxcvbn-ts/language-en": "4.1.2",
     "ai": "7.0.186",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.0",
     "fflate": "0.8.3",
     "hash-wasm": "4.13.0",
     "idb": "8.0.4",
