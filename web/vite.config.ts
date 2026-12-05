@@ -5,6 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { cspPlugin } from './build/csp.ts'
 import { ortPlugin } from './build/ort.ts'
 import { sandboxPlugin } from './build/sandbox.ts'
+import { webslmPlugin } from './build/webslm.ts'
 import { pwaOptions } from './pwa.config.ts'
 
 /** Path the app is served under; GitHub Pages serves the repo at `/aparte/`. */
@@ -43,6 +44,7 @@ export default defineConfig({
     react(),
     cspPlugin({ origin, base }),
     ortPlugin(),
+    webslmPlugin(),
     sandboxPlugin({ origin, base }),
     VitePWA(pwaOptions(base)),
   ],
