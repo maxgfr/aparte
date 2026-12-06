@@ -37,7 +37,7 @@ export async function ensureInboxKey(store: InboxStore, subkeys: Subkeys, rng: R
     const stored = await store.keyFile()
     let previous: { file: Uint8Array; pair: Awaited<ReturnType<typeof unwrapInboxKey>> } | undefined
     if (stored !== null) {
-      let file
+      let file: ReturnType<typeof parseAnyInboxKey> | undefined
       try {
         file = parseAnyInboxKey(stored)
       } catch (error) {
