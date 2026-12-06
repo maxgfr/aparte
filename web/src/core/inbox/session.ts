@@ -5,9 +5,12 @@
  * lost: it was never readable here.
  */
 import type { Rng, Subkeys } from '../contracts/crypto.ts'
-import type { InboxKeyPair, InboxStore, SharedContent } from '../contracts/inbox.ts'
+import { UnsupportedFormatError } from '../contracts/crypto.ts'
+import type { InboxStore, SharedContent } from '../contracts/inbox.ts'
+import { base32Encode } from '../crypto/bytes.ts'
 import { localKey } from '../crypto/keys.ts'
-import { createInboxKey, decodeShare, INBOX_WRAP_NAME, openItem, parseInboxKey, unwrapInboxKey } from './inbox.ts'
+import { decodeShare, INBOX_WRAP_NAME, unwrapInboxKey } from './inbox.ts'
+import { createPqInboxKey, openAnyItem, type PqPair, parseAnyInboxKey, unwrapPqInboxKey } from './pq-inbox.ts'
 
 /** A share that opened, under its item id. */
 export interface OpenedShare {
@@ -28,19 +31,36 @@ export interface InboxSession {
  * The inbox key of this vault: the stored one when it unwraps and matches, else a new one written in its place (a
  * new vault on this device, a file a sibling page rewrote, the first unlock after an update).
  */
-export async function ensureInboxKey(store: InboxStore, subkeys: Subkeys, rng: Rng): Promise<InboxKeyPair> {
+export async function ensureInboxKey(store: InboxStore, subkeys: Subkeys, rng: Rng): Promise<PqPair> {
   const wrapKey = await localKey(subkeys, INBOX_WRAP_NAME)
-  const stored = await store.keyFile()
-  if (stored !== null) {
-    try {
-      return await unwrapInboxKey(parseInboxKey(stored), { vaultId: subkeys.vaultId, wrapKey })
-    } catch {
-      // Replaced below: whatever was sealed to the old key can no longer be read here.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const stored = await store.keyFile()
+    let previous: { file: Uint8Array; pair: Awaited<ReturnType<typeof unwrapInboxKey>> } | undefined
+    if (stored !== null) {
+      let file: ReturnType<typeof parseAnyInboxKey> | undefined
+      try {
+        file = parseAnyInboxKey(stored)
+      } catch (error) {
+        if (error instanceof UnsupportedFormatError) throw error
+        // An unreadable non-canonical file is not a valid key.
+      }
+      if (file && file.vault === base32Encode(subkeys.vaultId)) {
+        if (file.format === 'aparte/2') return await unwrapPqInboxKey(file, { vaultId: subkeys.vaultId, wrapKey })
+        previous = { file: stored, pair: await unwrapInboxKey(file, { vaultId: subkeys.vaultId, wrapKey }) }
+      }
     }
+    // Keep the old file until the replacement is durably committed. An update
+    // by another tab wins; read and unwrap that winner rather than rotate it.
+    const created = await createPqInboxKey({ vaultId: subkeys.vaultId, wrapKey, rng }, previous)
+    try {
+      if (await store.replaceKeyFile(stored, created.file)) return created.pair
+    } catch (error) {
+      created.pair.secretKey.fill(0)
+      throw error
+    }
+    created.pair.secretKey.fill(0)
   }
-  const created = await createInboxKey({ vaultId: subkeys.vaultId, wrapKey, rng })
-  await store.putKeyFile(created.file)
-  return created.pair
+  throw new Error('The inbox key changed repeatedly, unlock again')
 }
 
 export async function openInboxSession(input: {
@@ -49,7 +69,7 @@ export async function openInboxSession(input: {
   readonly rng: Rng
 }): Promise<InboxSession> {
   const { store } = input
-  let pair: InboxKeyPair | null = await ensureInboxKey(store, input.subkeys, input.rng)
+  let pair: PqPair | null = await ensureInboxKey(store, input.subkeys, input.rng)
   return {
     async read() {
       const key = pair
@@ -58,7 +78,7 @@ export async function openInboxSession(input: {
       let lost = 0
       for (const item of await store.items()) {
         try {
-          shares.push({ id: item.id, content: decodeShare(await openItem(key, item.bytes)) })
+          shares.push({ id: item.id, content: decodeShare(await openAnyItem(key, item.bytes)) })
         } catch {
           lost++
           await store.deleteItem(item.id)
@@ -68,6 +88,7 @@ export async function openInboxSession(input: {
     },
     remove: (id) => store.deleteItem(id),
     dispose() {
+      pair?.secretKey.fill(0)
       pair = null
     },
   }

@@ -17,7 +17,7 @@ const ITEM_STORE = 'items'
 const KEY_NAME = 'inbox-key'
 const ITEM_ID = /^[a-z2-7]{25}[aeimquy4]$/
 /** Header, padded plaintext of the largest payload, tag: what an item can weigh at most. */
-const MAX_ITEM_BYTES = ITEM_HEADER_BYTES + MAX_ITEM_PAYLOAD + 4 + MAX_ITEM_PAYLOAD / 8 + 16
+const MAX_ITEM_BYTES = ITEM_HEADER_BYTES + MAX_ITEM_PAYLOAD + 4 + MAX_ITEM_PAYLOAD / 8 + 16 + 4096
 
 function done<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -87,6 +87,15 @@ export async function openInboxStore(
       const tx = live().transaction(KEY_STORE, 'readwrite', { durability: 'strict' })
       tx.objectStore(KEY_STORE).put(fromUtf8(bytes), KEY_NAME)
       await settled(tx)
+    },
+    async replaceKeyFile(expected, bytes) {
+      const tx = live().transaction(KEY_STORE, 'readwrite', { durability: 'strict' })
+      const store = tx.objectStore(KEY_STORE)
+      const current = await done(store.get(KEY_NAME))
+      const matches = expected === null ? current === undefined : current === fromUtf8(expected)
+      if (matches) store.put(fromUtf8(bytes), KEY_NAME)
+      await settled(tx)
+      return matches
     },
     async addItem(item: StoredItem) {
       if (!ITEM_ID.test(item.id)) throw new InvalidInputError('An inbox item id is 26 base32 characters')

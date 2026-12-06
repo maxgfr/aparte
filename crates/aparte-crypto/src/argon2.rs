@@ -46,6 +46,22 @@ pub type Argon2Fn<'a> = &'a dyn Fn(&Argon2Input<'_>) -> Result<Zeroizing<Vec<u8>
 
 /// Argon2id `0x13`; `invalid-input` for parameters the algorithm itself rejects.
 pub fn argon2id(input: &Argon2Input<'_>) -> Result<Zeroizing<Vec<u8>>> {
+    // The production format has no optional secret/AD; use PQBox's bounded KDF.
+    if input.secret.is_empty() && input.ad.is_empty() && input.salt.len() >= 16 && (16..=64).contains(&input.length) {
+        let key = pqbox::password::derive_key(
+            input.password,
+            input.salt,
+            pqbox::password::Params {
+                m_cost: input.m,
+                t_cost: input.t,
+                p_cost: input.p,
+            },
+            input.length,
+        )
+        .map_err(|_| Error::InvalidInput("Argon2 parameters"))?;
+        return Ok(Zeroizing::new(key.as_bytes().to_vec()));
+    }
+    // RFC known-answer vectors use parameters outside the production wire format.
     let invalid = |_| Error::InvalidInput("Argon2 parameters");
     let mut builder = ParamsBuilder::new();
     builder
