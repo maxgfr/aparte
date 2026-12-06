@@ -117,6 +117,8 @@ export interface StoredItem {
 export interface InboxStore {
   keyFile(): Promise<Bytes | null>
   putKeyFile(bytes: Uint8Array): Promise<void>
+  /** Atomically replace only the key file observed by the caller. */
+  replaceKeyFile(expected: Uint8Array | null, bytes: Uint8Array): Promise<boolean>
   /** Adds an item; InvalidStateError when MAX_ITEMS wait already, InvalidInputError for a malformed one. */
   addItem(item: StoredItem): Promise<void>
   /** Every waiting item, by id. */

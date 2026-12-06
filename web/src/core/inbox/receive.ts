@@ -5,16 +5,8 @@
  */
 import type { Rng } from '../contracts/crypto.ts'
 import type { InboxStore, SharedContent, SharedFileInfo } from '../contracts/inbox.ts'
-import {
-  encodeShare,
-  MAX_FILES,
-  MAX_ITEM_PAYLOAD,
-  MAX_ITEMS,
-  newItemId,
-  parseInboxKey,
-  recipientOf,
-  sealItem,
-} from './inbox.ts'
+import { encodeShare, MAX_FILES, MAX_ITEM_PAYLOAD, MAX_ITEMS, newItemId } from './inbox.ts'
+import { anyRecipient, parseAnyInboxKey, sealPqItem } from './pq-inbox.ts'
 
 /** What became of a share: stored, or refused and why (the page says so; nothing was kept). */
 export type ReceiveOutcome = 'stored' | 'no-key' | 'full' | 'too-large' | 'empty' | 'invalid'
@@ -109,7 +101,10 @@ export async function receiveShare(input: {
   try {
     const file = await store.keyFile()
     if (file === null) return 'no-key'
-    const recipient = recipientOf(parseInboxKey(file))
+    const parsed = parseAnyInboxKey(file)
+    // Unlock once to migrate the historical inbox; do not create new classical-only shares.
+    if (parsed.format !== 'aparte/2') return 'no-key'
+    const recipient = anyRecipient(parsed)
     if ((await store.count()) >= MAX_ITEMS) return 'full'
     let payload: Uint8Array
     try {
@@ -117,7 +112,7 @@ export async function receiveShare(input: {
     } catch {
       return 'too-large'
     }
-    const sealed = await sealItem(recipient, payload, input.rng)
+    const sealed = sealPqItem(recipient, payload)
     payload.fill(0)
     for (const bytes of content.files) bytes.fill(0)
     await store.addItem({ id: newItemId(input.rng), bytes: sealed })

@@ -392,6 +392,48 @@ describe('receiving a share', () => {
   })
 })
 
+describe('PQBox inbox migration', () => {
+  test('two concurrent unlocks agree on the migrated key', async () => {
+    const name = dbName()
+    const a = await S.openInboxStore({ name })
+    const b = await S.openInboxStore({ name })
+    if (!a || !b) throw new Error('not opened')
+    const old = await alice()
+    await a.putKeyFile(old.file)
+    const [one, two] = await Promise.all([
+      ensureInboxKey(a, subkeys, R.cryptoRng()),
+      ensureInboxKey(b, subkeys, R.cryptoRng()),
+    ])
+    expect(B.toHex(one.publicKey)).toEqual(B.toHex(two.publicKey))
+    one.secretKey.fill(0)
+    two.secretKey.fill(0)
+    a.close()
+    b.close()
+  })
+
+  test('keeps an existing v1 queue readable while new shares use APX2', async () => {
+    const store = await S.openInboxStore({ name: dbName() })
+    if (!store) throw new Error('not opened')
+    const old = await alice()
+    const id = inboxImpl.newItemId(R.cryptoRng())
+    const payload = I.encodeShare({ header: { v: 1, time: 1, text: 'historical share', files: [] }, files: [] })
+    await store.putKeyFile(old.file)
+    await store.addItem({
+      id,
+      bytes: await I.sealItem(I.recipientOf(I.parseInboxKey(old.file)), payload, R.cryptoRng()),
+    })
+    const session = await openInboxSession({ store, subkeys, rng: R.cryptoRng() })
+    expect((await session.read()).shares[0]?.content.header.text).toBe('historical share')
+    expect(await receiveShare({ store, form: form({ text: 'new share' }), rng: R.cryptoRng(), now: 2 })).toBe('stored')
+    expect((await store.items()).some((item) => B.fromUtf8(item.bytes.subarray(0, 4)) === 'APX2')).toBe(true)
+    expect((await session.read()).shares.map((x) => x.content.header.text).sort()).toEqual([
+      'historical share',
+      'new share',
+    ])
+    session.dispose()
+    store.close()
+  })
+})
 describe('inbox session', () => {
   test('keeps its key across unlocks, and replaces one it cannot open', async () => {
     const name = dbName()

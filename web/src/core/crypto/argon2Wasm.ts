@@ -3,6 +3,7 @@
  * It checks only what hash-wasm needs to run; the vault bounds are the keyslot layer's job.
  */
 import { argon2id } from 'hash-wasm'
+import { passwordDeriveKey } from 'pqbox'
 import { type Bytes, InvalidInputError } from '../contracts/crypto.ts'
 import { copy, zero } from './bytes.ts'
 
@@ -40,6 +41,10 @@ export function checkArgon2Request(r: Argon2Request): void {
 /** Runs Argon2id in the calling thread and returns the tag in a buffer of its own. */
 export async function computeArgon2id(r: Argon2Request): Promise<Bytes> {
   checkArgon2Request(r)
+  if ((!r.secret || !r.secret.length) && r.salt.length >= 16 && r.length >= 16 && r.length <= 64) {
+    return copy(passwordDeriveKey(r.password, r.salt, { mCost: r.m, tCost: r.t, pCost: r.p, length: r.length }))
+  }
+  // RFC test vectors that use the optional Argon2 secret or non-format sizes.
   const tag = await argon2id({
     password: r.password,
     salt: r.salt,
