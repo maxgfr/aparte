@@ -46,7 +46,7 @@ tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3.23", default-features = false }
 
 # Cryptography and the aparte/1 encodings: pure Rust only (deny.toml bans OpenSSL).
-pqbox = { version = "1.2.1", default-features = false, features = ["password"] }
+pqbox = { version = "1.4.0", default-features = false, features = ["password"] }
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "zeroize"] }
 flate2 = { version = "1.1.10", default-features = false, features = ["rust_backend"] }
 getrandom = { version = "0.4.3", default-features = false }
