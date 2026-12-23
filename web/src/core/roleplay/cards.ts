@@ -260,8 +260,8 @@ export function readCard(bytes: Uint8Array): ParsedCard {
   return cardFromJson(json)
 }
 
-/** A character as a V2 JSON card, its lorebook embedded when given. */
-export function toCardV2(persona: Persona, lorebook?: Lorebook | null): Json {
+/** A character as a V2 JSON card, its lorebook embedded when given, unless it is in the trash. */
+export function toCardV2(persona: Persona, lorebook?: (Lorebook & { readonly deletedAt?: number }) | null): Json {
   const data: Json = {
     name: persona.name,
     description: persona.description ?? '',
@@ -278,7 +278,7 @@ export function toCardV2(persona: Persona, lorebook?: Lorebook | null): Json {
     character_version: '',
     extensions: {},
   }
-  if (lorebook) {
+  if (lorebook && lorebook.deletedAt === undefined) {
     data.character_book = {
       name: lorebook.name,
       scan_depth: lorebook.scanDepth,

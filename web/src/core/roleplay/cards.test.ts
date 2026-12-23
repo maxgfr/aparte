@@ -152,4 +152,11 @@ describe('character cards', () => {
     expect(again.persona).toEqual(persona)
     expect(again.lorebook?.entries).toEqual(lorebook?.entries ?? [])
   })
+
+  test('a lorebook in the trash is not in the card', () => {
+    const { persona, lorebook } = cardFromJson(V2)
+    if (lorebook === null) throw new Error('missing')
+    const deleted = { ...lorebook, deletedAt: 1_760_000_000_000 }
+    expect(cardFromJson(toCardV2(persona, deleted)).lorebook).toBeNull()
+  })
 })
