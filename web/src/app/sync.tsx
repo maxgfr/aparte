@@ -19,6 +19,7 @@ import type {
   SyncStatus,
 } from '../core/contracts/sync.ts'
 import type { Vault } from '../core/contracts/vault.ts'
+import type { ExportedArchive } from '../core/sync/archive.ts'
 import type { SyncEngineImpl } from '../core/sync/engine.ts'
 import type { StoredVault } from '../core/sync/join.ts'
 import type { FsDirHandle } from '../core/sync/providers/folder.ts'
@@ -75,19 +76,21 @@ const labelOf = (config: DestinationConfig): string => {
   return config.label
 }
 
-type Providers = typeof import('../core/sync/providers/github.ts') &
+type Providers = typeof import('../core/sync/archive.ts') &
+  typeof import('../core/sync/providers/github.ts') &
   typeof import('../core/sync/providers/s3.ts') &
   typeof import('../core/sync/providers/folder.ts') &
   typeof import('../core/sync/providers/zip.ts')
 
 async function loadProviders(): Promise<Providers> {
-  const [github, s3, folder, zip] = await Promise.all([
+  const [archive, github, s3, folder, zip] = await Promise.all([
+    import('../core/sync/archive.ts'),
     import('../core/sync/providers/github.ts'),
     import('../core/sync/providers/s3.ts'),
     import('../core/sync/providers/folder.ts'),
     import('../core/sync/providers/zip.ts'),
   ])
-  return { ...github, ...s3, ...folder, ...zip }
+  return { ...archive, ...github, ...s3, ...folder, ...zip }
 }
 
 /** The store of a destination, or null for a folder whose handle this page does not have. */
@@ -269,7 +272,7 @@ export interface SyncValue {
   reconnectFolder(id: string): Promise<boolean>
   remove(id: string): Promise<void>
   dismissAlarm(id: string): Promise<void>
-  exportArchive(): Promise<{ readonly bytes: Bytes; readonly count: number }>
+  exportArchive(): Promise<ExportedArchive>
   importArchive(bytes: Uint8Array): Promise<void>
   corsRule(origin: string): { readonly json: string; readonly xml: string } | null
 }
@@ -419,14 +422,8 @@ export function SyncProvider({ children }: { readonly children: ReactNode }) {
       },
       async exportArchive() {
         if (runtime === null) throw new Error('Sync is not open')
-        const archive = runtime.providers.zipStore(new Map(), `zip:export:${Date.now()}`)
-        runtime.engine.addDestination(archive, 'archive', { transient: true })
-        try {
-          await runtime.engine.round(archive.id)
-        } finally {
-          runtime.engine.removeDestination(archive.id)
-        }
-        return { bytes: archive.toBytes(), count: archive.size }
+        const { exportArchive, zipStore } = runtime.providers
+        return exportArchive(runtime.engine, zipStore(new Map(), `zip:export:${Date.now()}`))
       },
       async importArchive(bytes) {
         if (runtime === null) throw new Error('Sync is not open')

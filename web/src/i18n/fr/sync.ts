@@ -104,6 +104,8 @@ export const sync = {
   zipHint:
     'Un fichier .aparte.zip contenant les objets chiffrés : une sauvegarde, ou un moyen d’emporter le coffre vers un autre appareil.',
   zipExported: 'Archive enregistrée. Objets : {count}.',
+  zipIncomplete:
+    'Le fichier a été enregistré, mais il est incomplet. Objets laissés de côté : {count}. Il leur faut une partie d’une photo ou d’un fichier que cet appareil n’a pas. Synchronisez-le avec un appareil qui l’a, puis exportez à nouveau.',
   zipImported: 'Archive importée.',
   zipFailed: 'L’archive n’a pas pu être lue : {message}',
 

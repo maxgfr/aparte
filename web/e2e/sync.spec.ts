@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { COMMIT_AUTHOR, COMMIT_MESSAGE } from '../src/core/sync/providers/github.ts'
+import { readZip, zipStore } from '../src/core/sync/providers/zip.ts'
 import { chat } from '../src/i18n/en/chat.ts'
 import { common } from '../src/i18n/en/common.ts'
 import { sync } from '../src/i18n/en/sync.ts'
@@ -235,6 +236,54 @@ test('an exported archive carries the vault to a new device, and stays unreadabl
   await expect(listed).toBeVisible({ timeout: 60_000 })
   await listed.click()
   await expect(userMessages(b).first()).toContainText(question)
+  await contextB.close()
+})
+
+test('an export that must leave messages out says so', async ({ page, providers, browser, gates, baseURL }) => {
+  test.setTimeout(300_000)
+  const { passphrase, secretKey } = await createVaultWithKit(page)
+  await addProvider(page, providers, { ...CLAUDE, key: `sk-ant-api03-${canary('key')}` })
+  await newChat(page, CLAUDE.model)
+  await attachPhoto(page, 'IMG_0002.jpg', await canvasJpeg(page))
+  providers.serve('anthropic', anthropicText(['A gradient.']))
+  await send(page, 'Describe this photo.')
+  await settled(page)
+  const exportFrom = async (p: Page) => {
+    await go(p, sync.navSync)
+    await p.getByRole('radio', { name: sync.kindZip, exact: true }).check()
+    const [download] = await Promise.all([
+      p.waitForEvent('download'),
+      p.getByRole('button', { name: sync.zipExport, exact: true }).click(),
+    ])
+    return readFile(await download.path())
+  }
+  const entries = await readZip(new Uint8Array(await exportFrom(page)))
+  const incomplete = (p: Page) => p.getByRole('alert').filter({ hasText: sync.zipIncomplete.split('{count}')[0] })
+  await expect(incomplete(page)).toHaveCount(0)
+
+  // B joins from a copy of the archive that lost the photo.
+  const parts = [...entries.keys()].filter((name) => name.startsWith('b/'))
+  expect(parts.length).toBeGreaterThan(0)
+  for (const name of parts) entries.delete(name)
+  const contextB = await browser.newContext({ baseURL, serviceWorkers: 'block' })
+  await gates.watch(contextB)
+  const b = await contextB.newPage()
+  await openJoin(b)
+  await b.getByRole('radio', { name: sync.joinArchive, exact: true }).check()
+  await b.getByLabel(sync.joinArchivePick, { exact: true }).setInputFiles({
+    name: 'vault.aparte.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(zipStore(entries).toBytes()),
+  })
+  await expect(lockHeading(b)).toBeVisible(ANSWER_WAIT)
+  await b.getByLabel(vault.passphraseLabel, { exact: true }).fill(passphrase)
+  await b.getByLabel(vault.secretKeyLabel, { exact: true }).fill(secretKey)
+  await b.getByRole('button', { name: vault.unlock, exact: true }).click()
+  await expect(lockHeading(b)).toHaveCount(0, ARGON2_WAIT)
+  await go(b, chat.navChats)
+  await expect(b.getByRole('link', { name: /Describe this photo/ }).first()).toBeVisible({ timeout: 60_000 })
+  await exportFrom(b)
+  await expect(incomplete(b)).toBeVisible()
   await contextB.close()
 })
 

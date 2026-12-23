@@ -107,6 +107,8 @@ export const sync = {
   zipHint:
     'Eine .aparte.zip-Datei mit den verschlüsselten Objekten: ein Backup oder ein Weg, den Tresor auf ein anderes Gerät zu bringen.',
   zipExported: 'Archiv gespeichert: {count} Objekte.',
+  zipIncomplete:
+    'Die Datei wurde gespeichert, ist aber unvollständig. Ausgelassene Objekte: {count}. Ihnen fehlt ein Teil eines Fotos oder einer Datei, den dieses Gerät nicht hat. Synchronisieren Sie es mit einem Gerät, das ihn hat, und exportieren Sie dann erneut.',
   zipImported: 'Archiv importiert.',
   zipFailed: 'Das Archiv konnte nicht gelesen werden: {message}',
 

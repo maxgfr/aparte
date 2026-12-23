@@ -94,6 +94,8 @@ export const sync = {
   zipImport: 'Import an archive',
   zipHint: 'A .aparte.zip file of the encrypted objects: a backup, or a way to carry the vault to another device.',
   zipExported: 'Archive saved: {count} objects.',
+  zipIncomplete:
+    'The file was saved, but it is incomplete. Objects left out: {count}. They need a part of a photo or a file that this device does not have. Sync with a device that has it, then export again.',
   zipImported: 'Archive imported.',
   zipFailed: 'The archive could not be read: {message}',
 

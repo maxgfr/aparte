@@ -84,7 +84,8 @@ access when the browser asks.
 
 **Export** saves `vault.aparte.zip`: every encrypted object and the keyslots, as stored entries. **Import** merges an
 archive into the vault: objects already present are kept, so an old archive loses nothing. Use it as a backup, or to
-carry a vault to a device with no shared destination. An archive holds at most 65 535 objects and 4 GiB (no ZIP64).
+carry a vault to a device with no shared destination. When this device lacks a part of a photo, the export leaves out
+the messages that show it and says so. An archive holds at most 65 535 objects and 4 GiB (no ZIP64).
 
 ## Joining a vault from another device
 

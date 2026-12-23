@@ -305,9 +305,10 @@ function ArchivePanel() {
     setBusy(true)
     setError(null)
     try {
-      const { bytes, count } = await sync.exportArchive()
+      const { bytes, count, omitted } = await sync.exportArchive()
       download(bytes, 'vault.aparte.zip', 'application/zip')
-      toast(t('sync.zipExported', { count }))
+      if (omitted > 0) setError(t('sync.zipIncomplete', { count: omitted }))
+      else toast(t('sync.zipExported', { count }))
     } catch (cause) {
       setError(t('sync.zipFailed', { message: cause instanceof Error ? cause.message : String(cause) }))
     } finally {

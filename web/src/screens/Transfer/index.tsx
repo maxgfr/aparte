@@ -93,9 +93,10 @@ function Backup() {
     setBusy(true)
     setError(null)
     try {
-      const { bytes, count } = await sync.exportArchive()
+      const { bytes, count, omitted } = await sync.exportArchive()
       saveFile(bytes, `aparte-backup-${today()}.aparte`, 'application/octet-stream')
-      toast(t('transfer.backupExported', { count }))
+      if (omitted > 0) setError(t('sync.zipIncomplete', { count: omitted }))
+      else toast(t('transfer.backupExported', { count }))
     } catch (cause) {
       setError(t('transfer.backupFailed', { message: message(cause) }))
     } finally {
