@@ -5,6 +5,10 @@
  * what a message part references. Envelopes go to the LocalStore object mirror exactly as the remote will hold them,
  * so the sync layer uploads them unchanged.
  *
+ * A photo attached to a message that is not sent is stored the same way and stays on this device: `hold` leaves a
+ * `draft` local record next to each of its envelopes, which the sync layer looks for (core/sync/engine.ts), until
+ * `release`.
+ *
  * Invariants:
  * - Nothing readable is stored: every byte written is an envelope, and every name is a keyed hash of the content.
  * - The same bytes with the same media type always give the same manifest id (the manifest is serialized in writer
@@ -14,7 +18,7 @@
  */
 
 import { type Bytes, CorruptError, InvalidInputError, type Rng, type Subkeys } from '../contracts/crypto.ts'
-import type { ObjectMirror } from '../contracts/store.ts'
+import type { LocalStore, ObjectMirror } from '../contracts/store.ts'
 import type { BlobPort } from '../contracts/workspace.ts'
 import { base64urlEncode, concat, fromUtf8, utf8 } from '../crypto/bytes.ts'
 import { MAX_CHUNK, openEnvelope, sealEnvelope } from '../crypto/envelope.ts'
@@ -24,6 +28,9 @@ import { chunkId, chunkName, manifestId, manifestName } from '../crypto/names.ts
 /** Kind numbers of spec/FORMAT.md section 7.2. */
 const KIND_CHUNK = 3
 const KIND_MANIFEST = 4
+
+/** The value of a record that keeps an object off sync: only its presence counts. */
+const HELD = new Uint8Array([1])
 
 /** A MIME type as the manifest records it: `type/subtype`, lowercase, no parameters. */
 const MEDIA_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/
@@ -42,9 +49,18 @@ export interface LocalBlobsDeps {
   readonly objects: ObjectMirror
   readonly subkeys: Subkeys
   readonly rng: Rng
+  /** The device's records, for `hold` and `release`; without them `hold` is `put`. */
+  readonly records?: Pick<LocalStore, 'put' | 'delete'>
 }
 
+/** The id of the `draft` record that keeps the chunk or manifest `id` off sync. */
+export const heldRecord = (id: string): string => `held:${id}`
+
 export interface LocalBlobs extends BlobPort {
+  /** As `put`, for a photo of a message not sent yet: what this device did not hold before stays off sync. */
+  hold(bytes: Uint8Array, mediaType: string): Promise<string>
+  /** The blob goes into a message: it syncs from now on. Called before the message is written. */
+  release(id: string): Promise<void>
   /** The manifest's media type and size, or null when the manifest is not on this device. */
   info(id: string): Promise<{ readonly mediaType: string; readonly size: number } | null>
 }
@@ -110,7 +126,7 @@ function parseManifest(bytes: Uint8Array): Manifest {
 
 /** A BlobPort over the LocalStore object mirror of an unlocked vault. */
 export function createLocalBlobs(deps: LocalBlobsDeps): LocalBlobs {
-  const { objects, subkeys, rng } = deps
+  const { objects, subkeys, rng, records } = deps
 
   async function readManifest(id: string): Promise<Manifest | null> {
     let name: string
@@ -124,32 +140,44 @@ export function createLocalBlobs(deps: LocalBlobsDeps): LocalBlobs {
     return parseManifest(await openEnvelope(subkeys, { kind: KIND_MANIFEST, name, bytes: sealed }))
   }
 
+  /** Seals one object unless the mirror has it: content addressed, one already stored holds these very bytes. */
+  async function keep(kind: 3 | 4, id: string, name: string, payload: Uint8Array, held: boolean): Promise<void> {
+    if (!held) await records?.delete('draft', heldRecord(id))
+    if ((await objects.get(name)) !== null) return
+    // The record comes first: a sync round never sees the object without it.
+    if (held) await records?.put('draft', heldRecord(id), HELD)
+    await objects.put(name, await sealEnvelope(subkeys, { kind, name, payload }, rng))
+  }
+
+  async function write(bytes: Uint8Array, mediaType: string, held: boolean): Promise<string> {
+    if (!MEDIA_TYPE.test(mediaType)) throw new InvalidInputError('A blob needs a media type such as image/jpeg')
+    const ids: string[] = []
+    for (const chunk of splitChunks(bytes)) {
+      const id = await chunkId(subkeys, chunk)
+      await keep(KIND_CHUNK, id, chunkName(id), chunk, held)
+      ids.push(id)
+    }
+    const manifest = manifestBytes({
+      v: 1,
+      type: mediaType,
+      size: bytes.length,
+      sha256: base64urlEncode(await sha256(bytes)),
+      chunks: ids,
+    })
+    const id = await manifestId(subkeys, manifest)
+    await keep(KIND_MANIFEST, id, manifestName(id), manifest, held)
+    return id
+  }
+
   return {
-    async put(bytes, mediaType) {
-      if (!MEDIA_TYPE.test(mediaType)) throw new InvalidInputError('A blob needs a media type such as image/jpeg')
-      const ids: string[] = []
-      for (const chunk of splitChunks(bytes)) {
-        const id = await chunkId(subkeys, chunk)
-        const name = chunkName(id)
-        // Content addressed: a chunk already stored holds these very bytes.
-        if ((await objects.get(name)) === null) {
-          await objects.put(name, await sealEnvelope(subkeys, { kind: KIND_CHUNK, name, payload: chunk }, rng))
-        }
-        ids.push(id)
-      }
-      const manifest = manifestBytes({
-        v: 1,
-        type: mediaType,
-        size: bytes.length,
-        sha256: base64urlEncode(await sha256(bytes)),
-        chunks: ids,
-      })
-      const id = await manifestId(subkeys, manifest)
-      const name = manifestName(id)
-      if ((await objects.get(name)) === null) {
-        await objects.put(name, await sealEnvelope(subkeys, { kind: KIND_MANIFEST, name, payload: manifest }, rng))
-      }
-      return id
+    put: (bytes, mediaType) => write(bytes, mediaType, false),
+
+    hold: (bytes, mediaType) => write(bytes, mediaType, true),
+
+    async release(id) {
+      if (records === undefined) return
+      const manifest = await readManifest(id)
+      for (const held of [...(manifest?.chunks ?? []), id]) await records.delete('draft', heldRecord(held))
     },
 
     async get(id) {

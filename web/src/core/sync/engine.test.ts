@@ -126,6 +126,42 @@ describe('two devices', () => {
     expect(parts?.[0]).toMatchObject({ type: 'image', blob })
   })
 
+  test('a photo of a message not sent yet stays on the device, and goes with the message', async () => {
+    const bucket = new MemoryBucket()
+    const a = await device(bucket)
+    const photo = noise(3 * 1024 * 1024, 11)
+    const blob = await a.blobs.hold(photo, 'image/jpeg')
+    const conv = a.ws.conversations.create({ title: 'Later' })
+    await a.sync()
+    const blobNames = () => bucket.names().filter((n) => n.startsWith('b/') || n.startsWith('m/'))
+    expect(blobNames()).toEqual([])
+    expect(a.engine.status().dests[0]?.queued).toBe(0)
+    expect(await a.blobs.get(blob)).toEqual(photo)
+
+    await a.blobs.release(blob)
+    const thread = await a.ws.thread(conv)
+    const image = { type: 'image', blob, mediaType: 'image/jpeg', width: 4, height: 3 } as const
+    thread.commit(msg(newId(), null, 'user', 'look', { parts: [image] }))
+    expect((await a.sync()).deferred).toBe(0)
+    expect(blobNames()).toHaveLength(3)
+    const b = await device(bucket)
+    await b.sync()
+    expect(await b.blobs.get(blob)).toEqual(photo)
+  })
+
+  test('a photo that a message shows goes out even when a draft holds it', async () => {
+    const bucket = new MemoryBucket()
+    const a = await device(bucket)
+    const blob = await a.blobs.hold(noise(5000, 12), 'image/jpeg')
+    const conv = a.ws.conversations.create({ title: 'Now' })
+    const image = { type: 'image', blob, mediaType: 'image/jpeg', width: 4, height: 3 } as const
+    ;(await a.ws.thread(conv)).commit(msg(newId(), null, 'user', 'look', { parts: [image] }))
+    expect((await a.sync()).deferred).toBe(0)
+    const b = await device(bucket)
+    await b.sync()
+    expect(await b.blobs.get(blob)).toEqual(noise(5000, 12))
+  })
+
   test('fifty photos from one device reach the other', async () => {
     const bucket = new MemoryBucket()
     const a = await device(bucket)

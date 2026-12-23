@@ -104,7 +104,7 @@ export async function device(
     ws: await open(),
     engine: undefined as unknown as SyncEngineImpl,
     remote: raw,
-    blobs: createLocalBlobs({ objects: store.objects, subkeys, rng }),
+    blobs: createLocalBlobs({ objects: store.objects, records: store, subkeys, rng }),
     keyslots,
     async reload() {
       await self.ws.flush()

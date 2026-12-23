@@ -302,7 +302,7 @@ async function openSession(vault: Vault): Promise<{
   // disposed and the workspace closed, which are both idempotent.
   const unbind = lifecycle.bindWorkspaceToVault(vault, workspace, [() => search.dispose()])
   const keys = observableKeys(keysModule.createProviderKeys(store))
-  const blobs = blobsModule.createLocalBlobs({ objects: store.objects, subkeys, rng })
+  const blobs = blobsModule.createLocalBlobs({ objects: store.objects, records: store, subkeys, rng })
   const modules: ChatModules = { capabilities, effort, adapters, request }
   const adapterCache = new Map<ProviderKind, ChatAdapter>()
   const adapter = (kind: ProviderKind): ChatAdapter => {

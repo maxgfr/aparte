@@ -262,6 +262,8 @@ export function Composer(props: ComposerProps) {
     if (text.trim() !== '') parts.push({ type: 'text', text: text.trim() })
     setSending(true)
     try {
+      // The photos sync with the message that shows them, not before.
+      for (const a of ready) await session?.blobs.release(a.part.blob).catch(() => undefined)
       if (await onSend(parts)) taken(text, ready)
     } finally {
       setSending(false)

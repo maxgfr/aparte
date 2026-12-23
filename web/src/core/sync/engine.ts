@@ -10,7 +10,8 @@
  * 3. downloads what this device lacks (blobs first, then checkpoints for documents it has nothing of, then segments),
  *    authenticates every object against its name, stores it in the mirror and applies it to the loaded documents;
  * 4. writes a checkpoint for a loaded document with many segments since the last one;
- * 5. uploads, in the order of section 10.2, everything the mirror holds that the destination does not list.
+ * 5. uploads, in the order of section 10.2, everything the mirror holds that the destination does not list, except the
+ *    photos of messages not sent yet (core/media/blobs.ts `hold`).
  *
  * Invariants:
  * - Nothing is ever deleted locally because a store stopped returning it; an alarm is raised instead.
@@ -55,6 +56,7 @@ import {
   parseName,
   segmentName,
 } from '../crypto/names.ts'
+import { heldRecord } from '../media/blobs.ts'
 import { encodeStreamPayload, type SeqMap, type StreamHeader } from './framing.ts'
 import { type DestRecord, destRecord, getSeq, loadState, raiseSeq, type SyncState, saveState } from './state.ts'
 import { DOC_IDS, type DocTags, docTags, openStream, type StreamName, streamName } from './streams.ts'
@@ -761,6 +763,36 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngineImpl {
     }
   }
 
+  /**
+   * The names among `missing` that stay on this device: the photos of messages not sent yet, unless a document refers
+   * to the same photo (another message shows it).
+   */
+  const heldBack = async (missing: readonly string[]): Promise<ReadonlySet<string>> => {
+    const held = new Set<string>()
+    for (const name of missing) {
+      const parsed = parseName(name)
+      if (parsed?.type !== 'chunk' && parsed?.type !== 'manifest') continue
+      if ((await store.get('draft', heldRecord(parsed.id))) !== null) held.add(name)
+    }
+    if (held.size === 0) return held
+    const free = async (name: string, id: string): Promise<void> => {
+      if (held.delete(name)) await store.delete('draft', heldRecord(id))
+    }
+    for (const name of missing) {
+      if (streamName(name) === null) continue
+      const bytes = await store.objects.get(name)
+      for (const id of (bytes && (await streamBlobs(name, bytes))) ?? []) {
+        const manifest = manifestName(id)
+        const sealed = await store.objects.get(manifest)
+        for (const chunk of (sealed && (await manifestChunks(manifest, sealed))) ?? []) {
+          await free(chunkName(chunk), chunk)
+        }
+        await free(manifest, id)
+      }
+    }
+    return held
+  }
+
   const upload = async (
     d: Dest,
     rec: DestRecord,
@@ -772,7 +804,9 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngineImpl {
   ): Promise<{ up: number; deferred: number }> => {
     const remote = new Set(listed.entries.keys())
     let up = 0
-    const missing = [...index.names].filter((n) => !remote.has(n)).sort(bytewise)
+    const absent = [...index.names].filter((n) => !remote.has(n)).sort(bytewise)
+    const held = await heldBack(absent)
+    const missing = absent.filter((n) => !held.has(n))
     let queued = missing.length + keyslotFiles.length + (hasFmt ? 0 : 1)
     let queuedBytes = 0
     const progress = (): void => {

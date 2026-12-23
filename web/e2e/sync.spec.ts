@@ -12,6 +12,7 @@ import {
   ARGON2_WAIT,
   addProvider,
   attachPhoto,
+  composer,
   createVaultWithKit,
   messageBox,
   newChat,
@@ -237,6 +238,28 @@ test('an exported archive carries the vault to a new device, and stays unreadabl
   await listed.click()
   await expect(userMessages(b).first()).toContainText(question)
   await contextB.close()
+})
+
+test('a photo attached to a message that is not sent stays on the device', async ({ page }) => {
+  test.setTimeout(240_000)
+  const github = new GitHubMock('me', 'vault', `github_pat_${canary('token').replaceAll('-', '_')}`)
+  await github.install(page.context())
+  await createVaultWithKit(page)
+  await go(page, sync.navSync)
+  await fillGitHub(page, github)
+  await page.getByRole('button', { name: sync.connect, exact: true }).click()
+  await expect(destination(page).getByRole('status')).toHaveText(sync.stateIdle, { timeout: 120_000 })
+  await go(page, chat.navNewChat)
+  await attachPhoto(page, 'IMG_0003.jpg', await canvasJpeg(page))
+  await messageBox(page).fill('Not sent yet')
+  await syncNow(page)
+  const names = [...github.objects().keys()].map((p) => p.replace(/^aparte\//, ''))
+  expect(names).toContain('fmt/1')
+  expect(names.filter((n) => /^[bm]\//.test(n))).toEqual([])
+  // It is still in its draft.
+  await go(page, chat.navNewChat)
+  await expect(messageBox(page)).toHaveValue('Not sent yet')
+  await expect(composer(page).getByRole('img')).toHaveCount(1, ANSWER_WAIT)
 })
 
 test('an export that must leave messages out says so', async ({ page, providers, browser, gates, baseURL }) => {

@@ -1,12 +1,14 @@
 import type { GeneratedImage, PreparedImage } from '../../core/contracts/media.ts'
-import type { BlobPort, Part } from '../../core/contracts/workspace.ts'
+import type { Part } from '../../core/contracts/workspace.ts'
+import type { LocalBlobs } from '../../core/media/blobs.ts'
 import { ImageError, type ImageErrorCode } from '../../core/media/image.ts'
 import { preparePhoto, type SurfaceFactory } from '../../core/media/photo.ts'
 
 /*
  * Photos added to a message: prepared on this device (core/media/photo.ts: downscaled, re-encoded, metadata removed),
  * stored as an encrypted blob, and referenced from the message by an `image` part. Only the prepared bytes are ever
- * stored or sent; the original file is never read again.
+ * stored or sent; the original file is never read again. Until the message is sent, the blob stays off sync
+ * (core/media/blobs.ts `hold`).
  */
 
 /** The main-thread fallback surface, for engines without OffscreenCanvas: a detached DOM canvas. */
@@ -45,7 +47,7 @@ export type Attachment =
   | { readonly key: string; readonly status: 'failed'; readonly name: string; readonly reason: AttachFailure }
 
 /** Prepares and stores one photo; never throws, a failure is an attachment of status `failed`. */
-export async function attachPhoto(file: File, key: string, blobs: BlobPort): Promise<Attachment> {
+export async function attachPhoto(file: File, key: string, blobs: Pick<LocalBlobs, 'hold'>): Promise<Attachment> {
   const name = file.name
   let prepared: Awaited<ReturnType<typeof preparePhoto>>
   try {
@@ -55,7 +57,7 @@ export async function attachPhoto(file: File, key: string, blobs: BlobPort): Pro
   }
   let blob: string
   try {
-    blob = await blobs.put(prepared.bytes, prepared.mediaType)
+    blob = await blobs.hold(prepared.bytes, prepared.mediaType)
   } catch {
     return { key, status: 'failed', name, reason: 'store' }
   }

@@ -14,6 +14,8 @@ While the vault is unlocked: at startup, after local changes are saved, when the
 becomes visible again, every 60 seconds while it is visible, and on **Sync now**. Triggers are grouped over 2 seconds;
 after a failure it waits from 1 second up to 5 minutes, and never sooner than the destination's `Retry-After`.
 
+What is typed and not sent stays on the device, its photos included: they sync with the message that shows them.
+
 ## GitHub repository
 
 Fields: owner, repository, branch (optional), and a fine-grained personal access token.

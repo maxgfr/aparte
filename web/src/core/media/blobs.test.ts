@@ -5,7 +5,7 @@ import { fromHex } from '../crypto/bytes.ts'
 import { MAX_CHUNK } from '../crypto/envelope.ts'
 import { deriveSubkeys } from '../crypto/keys.ts'
 import { cryptoRng } from '../crypto/rng.ts'
-import { createLocalBlobs, splitChunks } from './blobs.ts'
+import { createLocalBlobs, heldRecord, splitChunks } from './blobs.ts'
 
 const inputs = (await Bun.file(new URL('../../../../spec/vectors/inputs.json', import.meta.url)).json()) as {
   mk: string
@@ -42,6 +42,44 @@ const bytesOf = (n: number, seed = 7) => {
   for (let i = 0; i < n; i++) out[i] = (i * 31 + seed) & 0xff
   return out
 }
+
+describe('blobs held off sync', () => {
+  const setupHeld = () => {
+    const records = new Set<string>()
+    const objects = new MemoryObjects()
+    const blobs = createLocalBlobs({
+      objects,
+      subkeys,
+      rng: cryptoRng(),
+      records: { put: async (_, id) => void records.add(id), delete: async (_, id) => void records.delete(id) },
+    })
+    return { records, objects, blobs }
+  }
+
+  test('a held blob has a record per object until it is released, or stored for good', async () => {
+    const { records, objects, blobs } = setupHeld()
+    const photo = bytesOf(MAX_CHUNK + 10)
+    const id = await blobs.hold(photo, 'image/jpeg')
+    expect(await blobs.get(id)).toEqual(photo)
+    const ids = (await objects.names()).map((n) => heldRecord(n.slice(5)))
+    expect([...records].sort()).toEqual(ids.sort())
+    expect(ids).toHaveLength(3)
+    await blobs.release(id)
+    expect(records.size).toBe(0)
+
+    const other = await blobs.hold(bytesOf(100), 'image/jpeg')
+    expect(records.size).toBe(2)
+    expect(await blobs.put(bytesOf(100), 'image/jpeg')).toBe(other)
+    expect(records.size).toBe(0)
+  })
+
+  test('a blob the device has already is not held back', async () => {
+    const { records, blobs } = setupHeld()
+    const id = await blobs.put(bytesOf(100), 'image/jpeg')
+    expect(await blobs.hold(bytesOf(100), 'image/jpeg')).toBe(id)
+    expect(records.size).toBe(0)
+  })
+})
 
 describe('local blobs', () => {
   test('round-trips and stores nothing readable, under content-addressed names', async () => {
