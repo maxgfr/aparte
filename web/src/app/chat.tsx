@@ -391,6 +391,7 @@ async function openSession(vault: Vault): Promise<{
     store,
     page: crypto.randomUUID(),
     holdLock: (reason: string) => vault.holdLock(reason),
+    isMessage: async (conversation, id) => (await workspace.thread(conversation)).get(id) !== undefined,
   })
   const unsaved = new Map<string, unknown>()
 
@@ -445,7 +446,7 @@ async function openSession(vault: Vault): Promise<{
     try {
       await Promise.all([chat.dispose(), beam.dispose(), images.dispose()])
       // The queued messages the lock cancelled are given back to their chats' drafts.
-      await drafts.flush()
+      await drafts.close()
       await mcp.dispose().catch(() => undefined)
     } finally {
       // The model workers hold the conversation in memory (its prompt, its cache on the GPU): they go with the lock.

@@ -8,7 +8,8 @@
  * - A question is stored on this device before it is sent: a turn that commits a user message waits for the workspace to
  *   flush (phase `saving`) before the provider is asked, and `send` and `edit` resolve only then. The composer drops
  *   its draft when `send` resolves, so a page closed at any moment leaves the draft or the message. A save that fails
- *   does not keep the question back: the persistence status reports it.
+ *   does not keep the question back: the persistence status reports it. A queued turn is in memory only until its
+ *   question is stored: `Turn.question` says when, so that the caller can keep what was typed until then.
  * - Each turn owns one `chat-stream` hold of the vault lock and one of the PWA reload, taken before anything is written
  *   (a turn that cannot take them is refused with nothing written) and released only after its answer is committed
  *   and the workspace has flushed, or once the turn is cancelled. A queued turn takes its holds when it is queued, so a
@@ -42,7 +43,15 @@ import type {
   StopReason,
   Usage,
 } from '../contracts/ai.ts'
-import type { ChatController, ChatDeps, ChatEventName, StreamState, ToolCallState, Turn } from '../contracts/chat.ts'
+import type {
+  ChatController,
+  ChatDeps,
+  ChatEventName,
+  QuestionOutcome,
+  StreamState,
+  ToolCallState,
+  Turn,
+} from '../contracts/chat.ts'
 import { InvalidInputError, InvalidStateError } from '../contracts/crypto.ts'
 import type { ApprovalDecision, NotRunReason, RegisteredTool, ResolvedTools, ToolResult } from '../contracts/tools.ts'
 import { WEB_SEARCH } from '../contracts/tools.ts'
@@ -84,6 +93,7 @@ type Pending =
       readonly parts: readonly Part[]
       readonly prepared: Prepared
       readonly release: () => void
+      readonly question: Settle<QuestionOutcome>
       readonly settle: Settle<Message | null>
     }
   | { readonly kind: 'system'; readonly id: Id; readonly text: string; readonly settle: Settle<Id> }
@@ -135,7 +145,7 @@ interface Run {
   /** Set by `stop` and `dispose`: queued turns are cancelled instead of started. */
   cancelled: boolean
   /** Resolves once the question is stored, or could not be: the provider is asked only then. Never rejects. */
-  stored: Promise<void>
+  stored: Promise<QuestionOutcome>
   /** Resolves once the run is over and its successor, if any, has started. */
   finished: Promise<void>
 }
@@ -551,15 +561,18 @@ export function createChatController(deps: ChatDeps): ChatController {
   }
 
   /** Waits until the question of `run` is on this device, then lets the answer stream. */
-  async function store(run: Run): Promise<void> {
+  async function store(run: Run): Promise<QuestionOutcome> {
+    let outcome: QuestionOutcome = 'stored'
     try {
       await ws.flush()
     } catch {
+      outcome = 'unsaved'
       // A failed save is reported by the workspace's persistence status; the question is asked all the same.
     }
     run.phase = 'model'
     run.startedAt = deps.clock.now()
     changed(run)
+    return outcome
   }
 
   /**
@@ -603,7 +616,7 @@ export function createChatController(deps: ChatDeps): ChatController {
       usage: undefined,
       snapshot: null,
       cancelled: false,
-      stored: Promise.resolve(),
+      stored: Promise.resolve('stored'),
       finished: Promise.resolve(),
     }
     run.snapshot = snapshotOf(run)
@@ -823,7 +836,9 @@ export function createChatController(deps: ChatDeps): ChatController {
   function advance(run: Run, thread: Thread): Run | null {
     const queue = run.queue
     while (queue.length > 0) {
-      const item = queue.shift() as Pending
+      if (run.cancelled || disposed) cancelQueue(run)
+      const item = queue.shift()
+      if (item === undefined) break
       if (item.kind === 'system') {
         try {
           commitSystem(thread, run.conversationId, item.id, item.text)
@@ -833,24 +848,26 @@ export function createChatController(deps: ChatDeps): ChatController {
         }
         continue
       }
-      if (run.cancelled || disposed) {
-        item.release()
-        item.settle.resolve(null)
-        continue
-      }
       try {
         const parent = conversationOf(run.conversationId).leaf
         commitUser(thread, run.conversationId, item.id, item.parts, parent)
-        return start(thread, run.conversationId, item.id, item.prepared, item.release, item.settle, queue.splice(0))
+        const rest = queue.splice(0)
+        const next = start(thread, run.conversationId, item.id, item.prepared, item.release, item.settle, rest)
+        void next.stored.then(item.question.resolve)
+        return next
       } catch (error) {
         item.release()
+        item.question.resolve('cancelled')
         item.settle.reject(error)
       }
     }
     return null
   }
 
-  /** Cancels the queued user turns of a run at once: they resolve with null and give their holds back. */
+  /**
+   * Cancels the queued user turns of a run at once, the last one first (each is given back before what is in the field
+   * already): they resolve with null and give their holds back.
+   */
   function cancelQueue(run: Run): void {
     run.cancelled = true
     for (let i = run.queue.length - 1; i >= 0; i--) {
@@ -858,6 +875,7 @@ export function createChatController(deps: ChatDeps): ChatController {
       if (item.kind !== 'user') continue
       run.queue.splice(i, 1)
       item.release()
+      item.question.resolve('cancelled')
       item.settle.resolve(null)
     }
     changed(run)
@@ -891,9 +909,10 @@ export function createChatController(deps: ChatDeps): ChatController {
       const { promise, settle } = settled<Message | null>()
       const running = runs.get(conversationId)
       if (running !== undefined) {
-        running.queue.push({ kind: 'user', id, parts: stored, prepared, release, settle })
+        const question = settled<QuestionOutcome>()
+        running.queue.push({ kind: 'user', id, parts: stored, prepared, release, question: question.settle, settle })
         changed(running)
-        return { userMessageId: id, done: promise }
+        return { userMessageId: id, queued: true, question: question.promise, done: promise }
       }
       try {
         commitUser(thread, conversationId, id, stored, conversationOf(conversationId).leaf, tools)
@@ -901,8 +920,9 @@ export function createChatController(deps: ChatDeps): ChatController {
         release()
         throw error
       }
-      await start(thread, conversationId, id, prepared, release, settle, []).stored
-      return { userMessageId: id, done: promise }
+      const { stored: question } = start(thread, conversationId, id, prepared, release, settle, [])
+      await question
+      return { userMessageId: id, queued: false, question, done: promise }
     },
 
     async regenerate(conversationId, messageId) {
@@ -925,8 +945,8 @@ export function createChatController(deps: ChatDeps): ChatController {
       busy(conversationId)
       const release = takeHolds()
       const { promise, settle } = settled<Message | null>()
-      start(thread, conversationId, parentId, prepared, release, settle, [], 'model')
-      return { userMessageId: null, done: promise } satisfies Turn
+      const { stored: question } = start(thread, conversationId, parentId, prepared, release, settle, [], 'model')
+      return { userMessageId: null, queued: false, question, done: promise } satisfies Turn
     },
 
     async edit(conversationId, messageId, parts) {
@@ -951,8 +971,9 @@ export function createChatController(deps: ChatDeps): ChatController {
         throw error
       }
       const { promise, settle } = settled<Message | null>()
-      await start(thread, conversationId, id, prepared, release, settle, []).stored
-      return { userMessageId: id, done: promise }
+      const { stored: question } = start(thread, conversationId, id, prepared, release, settle, [])
+      await question
+      return { userMessageId: id, queued: false, question, done: promise }
     },
 
     async appendSystem(conversationId, text) {

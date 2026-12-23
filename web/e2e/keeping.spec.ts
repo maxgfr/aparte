@@ -134,6 +134,33 @@ test('Stop gives back the message that was waiting behind the answer', async ({ 
   expect(providers.generations('openai-compatible')).toHaveLength(1)
 })
 
+test('a message waiting behind the answer is back in the field after the page closed, before what was typed since', async ({
+  page,
+  providers,
+  gates,
+}) => {
+  test.setTimeout(240_000)
+  admitCustomEndpoint(gates)
+  const passphrase = await startChat(page, providers, { ...CUSTOM, key: `test-key-${randomUUID()}` })
+  providers.serve('openai-compatible', { chunks: openAIChunks(['One ', 'moment']).slice(0, 2), hold: true })
+  await send(page, 'First question')
+  await expect(stopButton(page)).toBeVisible()
+  const waiting = `Second question ${randomUUID()}`
+  await send(page, waiting)
+  await messageBox(page).fill('and a third')
+  // On another screen and back, it still waits: the field has only what was typed since.
+  await openConversation(page, /First question/)
+  await expect(messageBox(page)).toHaveValue('and a third')
+  expect(plaintextHits(await dumpStorage(page), [waiting])).toEqual([])
+
+  await page.reload()
+  await unlock(page, passphrase)
+  await openConversation(page, /First question/)
+  await expect(messageBox(page)).toHaveValue(`${waiting}\n\nand a third`)
+  await expect(userMessages(page)).toHaveCount(1)
+  expect(providers.generations('openai-compatible')).toHaveLength(1)
+})
+
 test('an edit that cannot be sent stays in its field', async ({ page, providers }) => {
   test.setTimeout(180_000)
   await createVault(page)

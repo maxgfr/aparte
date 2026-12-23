@@ -526,6 +526,64 @@ describe('queue, regenerate and edit', () => {
     expect(((await edited.done) as Message).parent).toBe(edited.userMessageId as Id)
   })
 
+  test('a queued question waits in memory until its turn has stored it, and says so', async () => {
+    const flushes = new FlushGate()
+    const { ws, adapter, chat, conv } = await setup({ flushes })
+    adapter.scripts.push(answer('First answer'))
+    const first = await chat.send(conv, [text('First')])
+    expect(first.queued).toBe(false)
+    expect(await first.question).toBe('stored')
+    await adapter.paused()
+    const second = await chat.send(conv, [text('Second')])
+    expect(second.queued).toBe(true)
+    let outcome: string | null = null
+    void second.question.then((o) => {
+      outcome = o
+    })
+    const committed = nextCommit(chat, conv)
+    flushes.hold()
+    adapter.release()
+    await committed
+    // The first answer is saved; the save of the second question is held.
+    flushes.open()
+    flushes.hold()
+    const thread = await ws.thread(conv)
+    await eventually(() => thread.get(second.userMessageId as Id) !== undefined)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    // On the thread is not on the device yet.
+    expect(outcome).toBeNull()
+    flushes.open()
+    expect(await second.question).toBe('stored')
+    await second.done
+  })
+
+  test('Stop cancels the questions that wait, the last one first', async () => {
+    const { adapter, chat, conv } = await setup()
+    adapter.scripts.push(answer('First answer'))
+    await chat.send(conv, [text('First')])
+    await adapter.paused()
+    const cancelled: string[] = []
+    for (const name of ['Second', 'Third']) {
+      const turn = await chat.send(conv, [text(name)])
+      void turn.question.then((o) => cancelled.push(`${name} ${o}`))
+    }
+    chat.stop(conv)
+    await eventually(() => cancelled.length === 2 && chat.stream(conv) === null)
+    expect(cancelled).toEqual(['Third cancelled', 'Second cancelled'])
+  })
+
+  test('a queued question whose turn cannot start is cancelled', async () => {
+    const { ws, adapter, chat, conv } = await setup()
+    adapter.scripts.push(answer('First answer'))
+    await chat.send(conv, [text('First')])
+    await adapter.paused()
+    const late = await chat.send(conv, [text('Late')])
+    ws.conversations.trash(conv)
+    await ws.conversations.purge(conv)
+    adapter.release()
+    expect(await late.question).toBe('cancelled')
+  })
+
   test('stop cancels the queued turns', async () => {
     const { ws, adapter, chat, conv } = await setup()
     adapter.scripts.push(answer('First answer'))

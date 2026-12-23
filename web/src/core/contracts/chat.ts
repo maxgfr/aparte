@@ -148,9 +148,19 @@ export interface StreamState {
 export interface Turn {
   /** The user message of the turn (null for a regeneration, which adds none); allocated even while queued. */
   readonly userMessageId: Id | null
+  /** Whether it waits, in memory, behind the answer streaming now. */
+  readonly queued: boolean
+  /** What becomes of the question; settled when `send` or `edit` resolves, except for a queued turn. Never rejects. */
+  readonly question: Promise<QuestionOutcome>
   /** Resolves with the committed assistant message, or null when a queued turn was cancelled before it started. */
   readonly done: Promise<Message | null>
 }
+
+/**
+ * `stored`: the user message is on this device. `unsaved`: it is on the thread, but the device could not write it (it
+ * is tried again). `cancelled`: it was never put on the thread, because of a stop, a lock or a turn that cannot start.
+ */
+export type QuestionOutcome = 'stored' | 'unsaved' | 'cancelled'
 
 export type ChatEventName = 'stream' | 'commit'
 

@@ -510,11 +510,9 @@ function ChatView({ id }: { id: Id | null }) {
       } else {
         const chat = target
         const turn = await session.chat.send(chat, parts)
-        turn.done.then(
-          // Null: it waited behind an answer and Stop (or a lock) cancelled it. It was never sent, so it is given back.
-          (answer) => answer === null && session.drafts.giveBack(chat, draftOf(input)),
-          () => undefined,
-        )
+        // It waits behind an answer: this device keeps it until it is stored, or given back (Stop, a lock, a reload).
+        if (turn.queued && turn.userMessageId !== null)
+          await session.drafts.queue(chat, turn.userMessageId, draftOf(input), turn.question)
       }
       if (created) navigate(chatPath(target), { replace: true })
       follow()

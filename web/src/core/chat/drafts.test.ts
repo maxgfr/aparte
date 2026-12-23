@@ -1,29 +1,79 @@
 /*
  * Drafts over the real device store: kept across sessions, written in order and coalesced, never over what another tab
- * keeps, given back before what was typed since, erased with their chat, and in the clear nowhere.
+ * keeps, given back before what was typed since, erased with their chat, and in the clear nowhere. A message that waits
+ * behind an answer is one of them until it is stored: found again after its page went, never once it was sent.
  */
 import { describe, expect, test } from 'bun:test'
+import type { QuestionOutcome } from '../contracts/chat.ts'
 import type { LocalStore } from '../contracts/store.ts'
 import { dbName, openStore } from '../workspace/testkit.ts'
-import { createDrafts, draftOf, EMPTY_DRAFT, joinText, NEW_CHAT } from './drafts.ts'
+import { createDrafts, type Draft, draftOf, EMPTY_DRAFT, joinText, NEW_CHAT } from './drafts.ts'
 
 const PHOTO = { type: 'image', blob: 'b'.repeat(26), mediaType: 'image/jpeg', width: 4, height: 3 } as const
 const draft = (text: string) => ({ text, photos: [] })
 
 let pages = 0
 
-/** The drafts of one page over the device store. */
+/** The local records as IndexedDB holds them. */
+async function rawLocal(name: string): Promise<{ keys: IDBValidKey[]; values: Uint8Array<ArrayBuffer>[] }> {
+  const request = <T>(r: IDBRequest<T>) =>
+    new Promise<T>((resolve, reject) => {
+      r.onsuccess = () => resolve(r.result)
+      r.onerror = () => reject(r.error)
+    })
+  const db = await request(indexedDB.open(name))
+  const local = db.transaction('local').objectStore('local')
+  const [keys, values] = await Promise.all([request(local.getAllKeys()), request(local.getAll())])
+  db.close()
+  return { keys, values }
+}
+
+/** The pages that hold their mark, as the browser knows them. */
+const living = new Set<string>()
+/** The messages on a thread. */
+const sent = new Set<string>()
+
+/** The drafts of one page over the device store; `gone` is its tab closed or reloaded. */
 function drafts(store: Pick<LocalStore, 'get' | 'put' | 'delete' | 'list'>) {
   const holds = { taken: 0, released: 0 }
+  const page = `page${++pages}`
+  const gone = () => living.delete(page)
   const made = createDrafts({
     store,
-    page: `page${++pages}`,
+    page,
+    isMessage: async (_chat, id) => sent.has(id),
+    presence: {
+      hold: async (name) => {
+        living.add(name)
+        return () => living.delete(name)
+      },
+      living: async (name) => living.has(name),
+    },
     holdLock: () => {
       holds.taken++
       return () => holds.released++
     },
   })
-  return { made, holds }
+  return { made, holds, page, gone }
+}
+
+/** The field of a chat: it loads the draft, shows what is given back first, and saves what it shows. */
+async function field(made: ReturnType<typeof createDrafts>, chat: string) {
+  let shown: Draft = EMPTY_DRAFT
+  const before = (first: Draft) => {
+    shown = { text: joinText(first.text, shown.text), photos: [...first.photos, ...shown.photos] }
+  }
+  const loading = made.load(chat)
+  const leave = made.onGivenBack(chat, before)
+  before(await loading)
+  return {
+    leave,
+    shown: () => shown,
+    set: (next: Draft) => {
+      shown = next
+    },
+    save: () => made.save(chat, shown),
+  }
 }
 
 /** A store that records its writes and refuses them on demand. */
@@ -146,6 +196,136 @@ describe('drafts', () => {
     stop()
     expect((await made.load('c1')).text).toBe('last\n\nnot sent\n\ntyped since')
     expect(shown).toHaveLength(1)
+  })
+
+  test('a message that waits is found again after a reload, before what was typed since, in order', async () => {
+    const { store } = await openStore(dbName())
+    const { made, gone } = drafts(store)
+    const waits = new Promise<QuestionOutcome>(() => undefined)
+    await made.queue('c1', 'm1', { text: 'Second', photos: [PHOTO] }, waits)
+    await made.queue('c1', 'm2', draft('Third'), waits)
+    made.save('c1', draft('and a fourth'))
+    // It waits: its own field does not show it, nor does another tab, nor another chat.
+    expect(await made.load('c1')).toEqual(draft('and a fourth'))
+    expect(await drafts(store).made.load('c1')).toEqual(draft('and a fourth'))
+    expect(await drafts(store).made.load('c2')).toEqual(EMPTY_DRAFT)
+
+    gone()
+    const next = drafts(store).made
+    const all = { text: 'Second\n\nThird\n\nand a fourth', photos: [PHOTO] }
+    expect(await next.load('c1')).toEqual(all)
+    // Sent from there, nothing of it is left.
+    next.save('c1', EMPTY_DRAFT)
+    await next.flush()
+    expect(await store.list('draft')).toEqual([])
+  })
+
+  test('a message that waited is forgotten once it is stored, and only then', async () => {
+    const { store } = await openStore(dbName())
+    const { made, page, gone } = drafts(store)
+    const question = Promise.withResolvers<QuestionOutcome>()
+    await made.queue('c1', 'm1', draft('Second'), question.promise)
+    expect(await store.list('draft')).toHaveLength(1)
+    expect(living.has(page)).toBe(true)
+    question.resolve('stored')
+    await question.promise
+    await made.flush()
+    expect(await store.list('draft')).toEqual([])
+    expect(living.has(page)).toBe(false)
+    gone()
+    expect(await drafts(store).made.load('c1')).toEqual(EMPTY_DRAFT)
+  })
+
+  test('a message sent just before its page went is no draft', async () => {
+    const { store } = await openStore(dbName())
+    const { made, gone } = drafts(store)
+    await made.queue('c1', 'sent-1', draft('Second'), Promise.resolve('unsaved'))
+    made.save('c1', draft('typed since'))
+    await made.flush()
+    // On the thread, and its record not removed yet.
+    sent.add('sent-1')
+    gone()
+    expect(await drafts(store).made.load('c1')).toEqual(draft('typed since'))
+    expect(await store.list('draft')).toHaveLength(1)
+  })
+
+  test('messages a Stop cancels go back to the field in order, and are stored until it saves them', async () => {
+    const { store } = await openStore(dbName())
+    const { made, gone } = drafts(store)
+    const shows = await field(made, 'c1')
+    const second = Promise.withResolvers<QuestionOutcome>()
+    const third = Promise.withResolvers<QuestionOutcome>()
+    await made.queue('c1', 'm1', draft('Second'), second.promise)
+    await made.queue('c1', 'm2', draft('Third'), third.promise)
+    shows.set(draft('typed since'))
+    shows.save()
+    third.resolve('cancelled')
+    second.resolve('cancelled')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(shows.shown()).toEqual(draft('Second\n\nThird\n\ntyped since'))
+    await made.flush()
+    // Shown and not saved yet: a page closed now still has them.
+    expect(await store.list('draft')).toHaveLength(3)
+
+    shows.save()
+    await made.flush()
+    expect(await store.list('draft')).toHaveLength(1)
+    gone()
+    expect(await drafts(store).made.load('c1')).toEqual(draft('Second\n\nThird\n\ntyped since'))
+  })
+
+  test('a message cancelled with no field to show it, by a lock, joins the stored draft once', async () => {
+    const { store } = await openStore(dbName())
+    const { made, page } = drafts(store)
+    const question = Promise.withResolvers<QuestionOutcome>()
+    await made.queue('c1', 'm1', draft('Second'), question.promise)
+    made.save('c1', draft('typed since'))
+    made.detach()
+    question.resolve('cancelled')
+    await question.promise
+    await made.close()
+    expect(living.has(page)).toBe(false)
+    expect(await store.list('draft')).toHaveLength(1)
+    expect(await drafts(store).made.load('c1')).toEqual(draft('Second\n\ntyped since'))
+  })
+
+  test('a field that goes before it could save what it got back leaves it to the next one', async () => {
+    const { store } = await openStore(dbName())
+    const { made } = drafts(store)
+    const question = Promise.withResolvers<QuestionOutcome>()
+    await made.queue('c1', 'm1', draft('Second'), question.promise)
+    const slow = Promise.withResolvers<void>()
+    const leave = made.onGivenBack('c1', () => slow.promise)
+    question.resolve('cancelled')
+    await question.promise
+    leave()
+    const next = await field(made, 'c1')
+    expect(next.shown()).toEqual(EMPTY_DRAFT)
+    slow.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(next.shown()).toEqual(draft('Second'))
+    next.save()
+    await made.flush()
+    expect(await drafts(store).made.load('c1')).toEqual(draft('Second'))
+  })
+
+  test('a message that waits is in the clear nowhere, and goes with its chat', async () => {
+    const name = dbName()
+    const { store } = await openStore(name)
+    const { made } = drafts(store)
+    const question = Promise.withResolvers<QuestionOutcome>()
+    await made.queue('c1', 'm1', draft('A secret plan'), question.promise)
+    const { keys, values } = await rawLocal(name)
+    expect(values).toHaveLength(1)
+    for (const said of [...keys.map(String), new TextDecoder('latin1').decode(values[0])]) {
+      expect(said).not.toContain('secret')
+      expect(said).not.toContain('chat:')
+    }
+    made.forget('c1')
+    question.resolve('cancelled')
+    await question.promise
+    await made.flush()
+    expect(await store.list('draft')).toEqual([])
   })
 
   test('forgetting a chat drops its draft and the save still waiting', async () => {

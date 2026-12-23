@@ -167,7 +167,7 @@ export function Composer(props: ComposerProps) {
       })
       // Unreadable now: nothing is saved over it.
       .catch(() => undefined)
-    const unsubscribe = drafts.onGivenBack(draftId, (draft) => void bring.current(draft))
+    const unsubscribe = drafts.onGivenBack(draftId, (draft) => bring.current(draft))
     return () => {
       live = false
       unsubscribe()

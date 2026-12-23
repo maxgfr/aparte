@@ -375,7 +375,7 @@ Secrets never enter a Yjs document. They are of two kinds.
 | `sync-credential` | credentials of a sync destination (a GitHub token, S3 keys) |
 | `oauth-token` | OAuth tokens: MCP servers, Dropbox, OneDrive, GitLab. For an MCP server, the id is `mcp:<serverId>` and the value the UTF-8 JSON `{"kind": "mcp-auth", "server": "<serverId>", "auth": ...}`, where `auth` is `{"kind": "bearer", "token"}`, `{"kind": "headers", "headers": {name: value}}` or `{"kind": "oauth", "client": {clientId, clientSecret?, tokenAuth, issuer, authorizationEndpoint, tokenEndpoint, issParameter, resource?, scope?, redirectUri}, "tokens"?: {accessToken, tokenType, refreshToken?, expiresAt?, scope?}}` |
 | `provider-key` | an API key, under the provider id: the UTF-8 JSON `{"kind": "api-key", "provider": "<providerId>", "key": "<the key>"}` |
-| `draft` | what is typed in a chat and not sent, under `chat:<conversationId>` (`chat:new` before the first message): the UTF-8 JSON `{"text": "…", "photos": [<image part>, …]}` |
+| `draft` | what is typed in a chat and not sent, under `chat:<conversationId>` (`chat:new` before the first message): the UTF-8 JSON `{"text": "…", "photos": [<image part>, …]}`. A chat may have several records, `chat:<conversationId>:<suffix>`, which are read together. Under `chat:<conversationId>:queued:<order>:<page>` is a message sent while an answer streams, with the id it will have as `"message"`: it is a draft until that message is on the thread |
 | `device` | the `deviceId` |
 
 The Secret Key is also device-only, in `meta`, wrapped by the device key (FORMAT.md section 11.2). Sync credentials
