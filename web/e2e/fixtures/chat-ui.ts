@@ -253,6 +253,19 @@ export async function settled(page: Page, status: MessageStatus = 'done'): Promi
   return last
 }
 
+/**
+ * Sends `text` and returns the answer to it once done. Right after a message is sent, the last answer on screen can
+ * still be the previous one, done already: what is read once, without retrying, must be read from the new one.
+ */
+export async function ask(page: Page, text: string): Promise<Locator> {
+  const before = await answers(page).count()
+  await send(page, text)
+  await expect(answers(page)).toHaveCount(before + 1, ANSWER_WAIT)
+  const answer = await settled(page)
+  await expect(answers(page)).toHaveCount(before + 1)
+  return answer
+}
+
 /** Clicks the control `name` of `message`, which may show on hover or focus only. */
 export async function act(message: Locator, name: string): Promise<void> {
   await message.hover()

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Page } from '@playwright/test'
-import { answers, content, send, settled, startChat } from './fixtures/chat-ui.ts'
+import { answers, ask, content, send, settled, startChat } from './fixtures/chat-ui.ts'
 import { CUSTOM_ORIGIN } from './fixtures/providers.ts'
 import { canonicalMarkup, unsafeMarkup } from './fixtures/render.ts'
 import { anthropicText, openAIChunks, randomByteSplit, randomSplit, seeded } from './fixtures/sse.ts'
@@ -87,8 +87,7 @@ for (const [threat, payloads] of byThreat) {
     for (const p of payloads) {
       requests.length = 0
       providers.serve('anthropic', anthropicText(inThirds(p.payload)))
-      await send(page, `Show sample ${p.id}.`)
-      const answer = await settled(page)
+      const answer = await ask(page, `Show sample ${p.id}.`)
       expect.soft(await unsafeMarkup(content(answer)), `markup kept from ${p.id}`).toEqual([])
       expect
         .soft(
@@ -224,8 +223,7 @@ test('a long Markdown answer streamed in random text pieces renders as when it a
   // One character at a time, then pieces of growing size, all cut at random.
   for (const [i, max] of [1, 4, 16, 64].entries()) {
     providers.serve('anthropic', anthropicText(randomSplit(LONG, random, max)))
-    await send(page, `The plan, in pieces of up to ${max}.`)
-    const render = await canonicalMarkup(content(await settled(page)))
+    const render = await canonicalMarkup(content(await ask(page, `The plan, in pieces of up to ${max}.`)))
     expect(render, `split ${i + 1} (pieces up to ${max}, E2E_SEED=${seed})`).toBe(reference)
   }
 })
@@ -253,8 +251,7 @@ test('a stream cut at random bytes, through UTF-8 sequences and SSE lines, rende
   for (const max of [8, 64, 512]) {
     const bytes = new TextEncoder().encode(openAIChunks(randomSplit(LONG, random, 24)).join(''))
     providers.serve('openai-compatible', { chunks: randomByteSplit(bytes, random, max), delayMs: 1 })
-    await send(page, `The plan, in bytes of up to ${max}.`)
-    const render = await canonicalMarkup(content(await settled(page)))
+    const render = await canonicalMarkup(content(await ask(page, `The plan, in bytes of up to ${max}.`)))
     expect(render, `bytes up to ${max} from ${CUSTOM_ORIGIN} (E2E_SEED=${seed})`).toBe(reference)
   }
 })
