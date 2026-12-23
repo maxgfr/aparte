@@ -182,7 +182,10 @@ function remap(value: unknown, map: ReadonlyMap<string, string>): unknown {
 
 const EFFORTS: ReadonlySet<string> = new Set(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
 
-/** Messages ordered so every parent comes before its children; a message whose parent is absent becomes a root. */
+/**
+ * Messages ordered so every parent comes before its children; a message whose parent is absent becomes a root, and so
+ * does one of those that answer each other in a loop (only a broken file has one), so that none is left out.
+ */
 function parentsFirst(messages: readonly Record<string, unknown>[]): Record<string, unknown>[] {
   const ids = new Set(messages.map((m) => m.id))
   const children = new Map<unknown, Record<string, unknown>[]>()
@@ -203,6 +206,22 @@ function parentsFirst(messages: readonly Record<string, unknown>[]): Record<stri
     }
   }
   visit(null)
+  const parentOf = new Map<unknown, unknown>()
+  for (const [parent, list] of children) for (const m of list) parentOf.set(m.id, parent)
+  for (const m of messages) {
+    if (seen.has(m.id)) continue
+    // Not under a root: its ancestors lead into a loop. The loop is cut at the first one met twice.
+    const walked = new Set<unknown>()
+    let at: unknown = m.id
+    while (!walked.has(at)) {
+      walked.add(at)
+      at = parentOf.get(at)
+    }
+    const cut = messages.find((n) => n.id === at)
+    seen.add(at)
+    out.push({ ...cut, parent: null })
+    visit(at)
+  }
   return out
 }
 

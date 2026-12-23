@@ -359,6 +359,59 @@ describe('Aparté file', () => {
   })
 })
 
+describe('an Aparté file whose messages answer each other', () => {
+  test('imports every message, the loop cut', async () => {
+    const { ws, clock } = await setup()
+    const message = (id: string, parent: string | null) => ({
+      id,
+      parent,
+      role: 'user' as const,
+      parts: [{ type: 'text' as const, text: id }],
+      model: null,
+      createdAt: 1,
+      status: 'done' as const,
+    })
+    const doc: ExportDocument = {
+      format: 'aparte-conversation',
+      version: 1,
+      exportedAt: clock.now(),
+      blobs: {},
+      missing: [],
+      conversations: [
+        {
+          id: newId(),
+          title: 'Loop',
+          system: '',
+          tools: [],
+          model: null,
+          effort: null,
+          pinned: false,
+          archived: false,
+          createdAt: 1,
+          updatedAt: 1,
+          leaf: 'under',
+          messages: [
+            message('under', 'a'),
+            message('a', 'b'),
+            message('b', 'a'),
+            message('alone', null),
+            message('self', 'self'),
+          ],
+        },
+      ],
+    }
+    const result = await applyImport(
+      { workspace: ws, blobs: memoryBlobs('t'), rng: cryptoRng() },
+      { source: 'aparte', document: doc, count: 1 },
+    )
+    expect(result.failed).toBe(0)
+    const thread = await ws.thread(result.conversations[0] as Id)
+    expect(texts(thread.all()).sort()).toEqual(['user:a', 'user:alone', 'user:b', 'user:self', 'user:under'])
+    expect(texts(thread.path())).toEqual(['user:a', 'user:under'])
+    ws.close()
+  })
+})
+
 describe('Markdown and HTML', () => {
   test('the active branch, escaped, with photos inline and injected parts left out', async () => {
     const { ws } = await setup()
