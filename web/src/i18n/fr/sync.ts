@@ -121,6 +121,10 @@ export const sync = {
   joinArchive: 'Depuis une archive',
   joinArchivePick: 'Choisir l’archive',
   joinFind: 'Rechercher le coffre',
+  joinAccess:
+    'Coffre trouvé. Saisissez de quoi l’ouvrir : rien ne change sur cet appareil tant qu’il n’est pas ouvert.',
+  joinOpening: 'Ouverture de votre coffre sur cet appareil…',
+  joinOtherSource: 'Choisir une autre source',
   joinNone: 'Cette destination ne contient pas encore de coffre.',
   joinOther: 'Cette destination contient autre chose qu’un coffre Aparté, ou plusieurs coffres.',
   joinFailed: 'La destination n’a pas pu être lue : {message}',

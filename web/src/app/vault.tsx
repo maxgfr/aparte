@@ -64,7 +64,12 @@ export interface PendingKit {
   readonly origin: 'create' | 'recover' | 'renew'
 }
 
-interface VaultValue {
+/** What opens a vault to join: its passphrase and Secret Key, or its recovery key with a new passphrase. */
+export type JoinAccess =
+  | Extract<UnlockCredential, { readonly kind: 'passphrase' }>
+  | { readonly kind: 'recovery'; readonly recoveryKey: string; readonly next: string }
+
+export interface VaultValue {
   readonly vault: Vault
   readonly status: VaultStatus
   readonly kit: PendingKit | null
@@ -80,8 +85,13 @@ interface VaultValue {
   unprotect(passphrase: string): Promise<void>
   /** Replaces a `device` vault whose device slot no longer opens with a new, empty one. */
   reset(): Promise<void>
-  /** Tells the other pages of the app that the vault on this device changed (a vault joined over this one). */
-  announceChange(): void
+  /**
+   * Replaces the `device` vault with one another device made, then unlocks it. `access` is checked against the vault to
+   * join first: when it does not open it, nothing changes on this device.
+   */
+  join(stored: Parameters<Vault['join']>[0], access: JoinAccess): Promise<void>
+  /** A vault just took the place of this device's and is being unlocked: the gate says so, not the lock screen. */
+  readonly joining: boolean
   /** An erase of this device is running (here or in another page), or failed here: the gate shows it. */
   readonly erasing: 'running' | 'failed' | null
   /**
@@ -257,6 +267,7 @@ function OpenVault({
   const [renewingKit, setRenewingKit] = useState(false)
   const [lastLock, setLastLock] = useState<LockReason | null>(null)
   const [deviceFailed, setDeviceFailed] = useState(false)
+  const [joining, setJoining] = useState(false)
   const [erasing, setErasing] = useState<'running' | 'failed' | null>(null)
   const erasingRef = useRef(false)
   /** Posts to the other pages; set while the channel is open. */
@@ -412,8 +423,6 @@ function OpenVault({
     }
   }, [vault, store])
 
-  const announceChange = useCallback(() => post.current({ type: 'changed' }), [])
-
   const erase = useCallback(
     async (options: { readonly models: boolean }) => {
       erasingRef.current = true
@@ -488,6 +497,23 @@ function OpenVault({
     [vault, store],
   )
 
+  const join = useCallback(
+    async (stored: Parameters<Vault['join']>[0], access: JoinAccess) => {
+      setJoining(true)
+      try {
+        const proof = access.kind === 'recovery' ? { kind: access.kind, recoveryKey: access.recoveryKey } : access
+        await vault.join(stored, { replaceDevice: true, access: proof })
+        post.current({ type: 'changed' })
+        if (access.kind === 'recovery') await recover(access)
+        else await unlock(access)
+      } finally {
+        setJoining(false)
+        store.refresh()
+      }
+    },
+    [vault, store, recover, unlock],
+  )
+
   const lock = useCallback(() => {
     post.current({ type: 'lock' })
     vault.lock().then(store.refresh, store.refresh)
@@ -509,7 +535,8 @@ function OpenVault({
       protect,
       unprotect,
       reset,
-      announceChange,
+      join,
+      joining,
       erasing,
       erase,
       unlock,
@@ -527,7 +554,8 @@ function OpenVault({
       protect,
       unprotect,
       reset,
-      announceChange,
+      join,
+      joining,
       erasing,
       erase,
       unlock,
@@ -595,6 +623,18 @@ function Erasing({ failed }: { readonly failed: boolean }) {
   )
 }
 
+/** While a vault that just replaced this device's unlocks: what was typed to join it is not asked for again. */
+function Joining() {
+  const t = useT()
+  return (
+    <main>
+      <div role="status">
+        <EmptyState title={t('sync.joinOpening')} />
+      </div>
+    </main>
+  )
+}
+
 function StorageFailed() {
   const t = useT()
   return (
@@ -625,12 +665,13 @@ const DeviceFailed = lazyChunk(() => import('../screens/Unlock/DeviceFailed.tsx'
  * is being made or a `device` vault opens, nothing shows; when its device slot does not open, the reason does.
  */
 export function VaultGate({ children }: { readonly children: ReactNode }) {
-  const { status, kit, renewingKit, deviceFailed, erasing } = useVault()
+  const { status, kit, renewingKit, deviceFailed, erasing, joining } = useVault()
   const [location] = useLocation()
   let gate: ReactNode = null
   if (erasing !== null) return <Erasing failed={erasing === 'failed'} />
   if (status.state === 'absent') return null
   if (status.state === 'locked' || status.state === 'unlocking') {
+    if (joining && status.protection === 'passphrase') return <Joining />
     if (location === paths.recover) gate = <Recovery />
     else if (status.protection === 'passphrase') gate = <Unlock />
     else if (deviceFailed) gate = <DeviceFailed />

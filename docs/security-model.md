@@ -198,8 +198,8 @@ vault behaves as described above: the lock screen, the auto-lock, the Lock butto
 passphrase slot (planted by another page of the origin) is never used and is deleted at the next unlock, so a sibling
 site cannot make a protected vault open without its passphrase. "Remove passphrase protection" asks for the passphrase
 and swaps every keyslot for a new device slot in one transaction; it is refused while the device syncs. A device that
-joins a vault from its store replaces its device vault, deleting what that held, in one transaction; a vault a
-passphrase protects is never replaced.
+joins a vault from its store replaces its device vault, deleting what that held, in one transaction, once the
+credentials typed have opened a keyslot of the vault to join; a vault a passphrase protects is never replaced.
 
 When the device slot no longer opens (its key is missing or damaged, for example after the browser's site data was
 partly cleared), nothing else opens the vault on this device unless it holds a recovery slot, which the recovery key

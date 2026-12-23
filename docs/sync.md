@@ -91,8 +91,8 @@ carry a vault to a device with no shared destination. An archive holds at most 6
 Sync needs a vault a passphrase protects: a vault no passphrase protects yet has no keyslot another device could
 open, so the sync screen leads to **Protect with a passphrase** in the settings first. On the web, **I already have a
 vault** (on the sync screen, or in the settings under Passphrase protection) joins from a GitHub repository or an
-archive, replacing the empty vault a new device starts with; then unlock with the passphrase and the Secret Key of the
-Emergency Kit. The CLI joins from a folder, Git, GitHub or S3 (see below).
+archive. It asks for the passphrase and the Secret Key of the Emergency Kit (or the recovery key), and only once they
+open the vault found there does it replace the one this device started with. The CLI joins from a folder, Git, GitHub or S3 (see below).
 
 ## What a destination can and cannot do
 

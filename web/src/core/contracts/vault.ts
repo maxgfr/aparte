@@ -106,6 +106,9 @@ export type UnlockCredential =
   /** The device slot of a vault that no passphrase protects. */
   | { readonly kind: 'device' }
 
+/** A credential that opens a keyslot, wherever the vault is held: not the device slot. */
+export type SlotCredential = Exclude<UnlockCredential, { readonly kind: 'device' }>
+
 export interface CreateVaultInput {
   readonly passphrase: string
   /** Combine the passphrase with a new Secret Key (default true). */
@@ -196,10 +199,14 @@ export interface Vault {
    * With `replaceDevice`, a `device` vault this device holds (unlocked or locked) is replaced: its keys are dropped,
    * the cleanups run, and everything it stored is deleted in the same transaction that writes the joined vault. Still
    * InvalidStateError for a vault a passphrase protects, which is never replaced.
+   *
+   * With `access`, the credential must open one of the keyslots given before anything is written or deleted:
+   * WrongSecretError or InvalidInputError (as `unlock`) otherwise, with this device unchanged. Whoever replaces a
+   * vault that holds something passes it: a vault that never opens is no replacement.
    */
   join(
     input: { readonly vault: string; readonly keyslots: readonly KeyslotFile[] },
-    options?: { readonly replaceDevice?: boolean },
+    options?: { readonly replaceDevice?: boolean; readonly access?: SlotCredential },
   ): Promise<void>
   /**
    * locked -> unlocked, for a `device` vault whose device slot no longer opens (CorruptError or TamperedError from

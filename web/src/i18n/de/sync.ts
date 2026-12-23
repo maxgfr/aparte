@@ -124,6 +124,10 @@ export const sync = {
   joinArchive: 'Aus einem Archiv',
   joinArchivePick: 'Archiv wählen',
   joinFind: 'Tresor suchen',
+  joinAccess:
+    'Tresor gefunden. Geben Sie ein, was ihn öffnet: Auf diesem Gerät ändert sich nichts, bevor er sich öffnet.',
+  joinOpening: 'Ihr Tresor wird auf diesem Gerät geöffnet…',
+  joinOtherSource: 'Andere Quelle wählen',
   joinNone: 'Dieses Ziel enthält noch keinen Tresor.',
   joinOther: 'Dieses Ziel enthält etwas anderes als einen Aparté-Tresor oder mehrere Tresore.',
   joinFailed: 'Das Ziel konnte nicht gelesen werden: {message}',

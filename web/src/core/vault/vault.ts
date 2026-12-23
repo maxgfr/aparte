@@ -48,6 +48,7 @@ import type {
   LockReason,
   Protection,
   RenewedKit,
+  SlotCredential,
   SlotInfo,
   UnlockCredential,
   Vault,
@@ -413,7 +414,7 @@ class VaultImpl implements Vault {
 
   async join(
     input: { readonly vault: string; readonly keyslots: readonly KeyslotFile[] },
-    options?: { readonly replaceDevice?: boolean },
+    options?: { readonly replaceDevice?: boolean; readonly access?: SlotCredential },
   ): Promise<void> {
     if (this.creating) throw new InvalidStateError('A vault already exists on this device')
     const replacing = this.state !== 'absent'
@@ -438,6 +439,12 @@ class VaultImpl implements Vault {
       }
       if (!slots.some((s) => s.keyslot.kind !== 'recovery')) {
         throw new InvalidInputError('The vault has no slot that a passphrase opens')
+      }
+      if (options?.access !== undefined) {
+        // What is stored here is only given up for a vault that opens.
+        const opened = await this.openSlots(options.access, vaultId, slots)
+        opened.mk.fill(0)
+        opened.secretKey?.fill(0)
       }
       const entries = { fmt: FMT, vault: input.vault }
       const keyslots = slots.map(({ id, bytes }) => ({ slot: id, bytes }))
@@ -1075,8 +1082,18 @@ class VaultImpl implements Vault {
       if (this.protection() !== 'device') throw new InvalidStateError('A passphrase protects this vault')
       return { mk: await this.openDeviceSlot(), slot: null, secretKey: null }
     }
+    return this.openSlots(credential, vaultId, this.sortedSlots(), () => this.deviceSecretKey())
+  }
+
+  /** `openWith` over the slots given, of the vault `vaultId`; `remembered` reads the Secret Key this device keeps. */
+  private async openSlots(
+    credential: SlotCredential,
+    vaultId: Bytes,
+    all: readonly Slot[],
+    remembered: () => Promise<Bytes | 'damaged' | null> = async () => null,
+  ): Promise<Opened> {
     const options = { vaultId, argon2: this.deps.argon2 }
-    const slots = this.sortedSlots().filter((s) => s.keyslot.kind === credential.kind)
+    const slots = all.filter((s) => s.keyslot.kind === credential.kind)
 
     if (credential.kind === 'recovery') {
       const recoveryKey = RK.parseRecoveryKey(credential.recoveryKey)
@@ -1098,7 +1115,7 @@ class VaultImpl implements Vault {
     if (credential.secretKey !== undefined) sk = await SK.parseSecretKey(credential.secretKey)
     else if (slots.some(needsSecretKey)) {
       // A stored copy that no longer unwraps counts as none: the caller then asks for the Secret Key of the kit.
-      const stored = await this.deviceSecretKey()
+      const stored = await remembered()
       sk = stored === 'damaged' ? null : stored
     }
     try {

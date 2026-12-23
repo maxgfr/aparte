@@ -1,39 +1,35 @@
 import { useId, useState } from 'react'
 import { Redirect } from 'wouter'
 import { paths } from '../../app/routes.ts'
-import { joinFromStore } from '../../app/sync.tsx'
+import { type FoundVault, findVault, type JoinSource, joinFound } from '../../app/sync.tsx'
 import { useVault } from '../../app/vault.tsx'
 import { AparteError } from '../../core/contracts/crypto.ts'
 import { RemoteError } from '../../core/contracts/sync.ts'
 import { useT } from '../../i18n/react.tsx'
+import { Button } from '../../ui/components/Button.tsx'
 import { Segmented } from '../../ui/components/Segmented.tsx'
 import { Screen } from '../../ui/shell/Screen.tsx'
 import { GitHubForm } from './GitHubForm.tsx'
+import { JoinAccess } from './JoinAccess.tsx'
 import styles from './Sync.module.css'
 
 /*
  * A device takes the vault another device syncs, from that device's store: it reads the keyslots there (the only
- * plaintext a store holds), holds the vault locked, and the lock screen then asks for the passphrase and the Secret
- * Key. The vault replaces the `device` vault this device started with, and what that one held. The destination is
- * kept in memory until that unlock, which stores it encrypted and syncs everything.
+ * plaintext a store holds), then asks for what opens them. Only a vault that opens replaces the `device` vault this
+ * device started with, and what that one held: until then nothing changes here. The destination is kept in memory
+ * until the vault is unlocked, which stores it encrypted and syncs everything.
  */
-
-type Source = 'github' | 'archive'
 
 export default function Join() {
   const t = useT()
-  const { vault, status, announceChange } = useVault()
-  const [source, setSource] = useState<Source>('github')
+  const vaults = useVault()
+  const [source, setSource] = useState<JoinSource['kind']>('github')
+  const [found, setFound] = useState<FoundVault | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const fileId = useId()
   // A vault a passphrase protects is never replaced from here.
-  if (status.protection === 'passphrase') return <Redirect to={paths.home} replace />
-
-  const join = async (source: Parameters<typeof joinFromStore>[1]) => {
-    await joinFromStore(vault, source)
-    announceChange()
-  }
+  if (vaults.status.protection === 'passphrase') return <Redirect to={paths.home} replace />
 
   const explain = (cause: unknown): string => {
     if (cause instanceof RemoteError && cause.kind === 'not-found') return t('sync.joinNone')
@@ -47,12 +43,28 @@ export default function Join() {
     setBusy(true)
     setError(null)
     try {
-      await join({ kind: 'archive', bytes: new Uint8Array(await file.arrayBuffer()) })
+      setFound(await findVault({ kind: 'archive', bytes: new Uint8Array(await file.arrayBuffer()) }))
     } catch (cause) {
       setError(explain(cause))
     } finally {
       setBusy(false)
     }
+  }
+
+  if (found !== null) {
+    return (
+      <Screen title={t('common.appName')} subtitle={t('sync.joinAccess')} back={paths.sync}>
+        <div className={styles.stack}>
+          <p className={styles.warning}>{t('sync.joinReplaces')}</p>
+          <JoinAccess onOpen={(access) => joinFound(vaults, found, access)} />
+          <div className={styles.row}>
+            <Button variant="secondary" disabled={vaults.joining} onClick={() => setFound(null)}>
+              {t('sync.joinOtherSource')}
+            </Button>
+          </div>
+        </div>
+      </Screen>
+    )
   }
 
   return (
@@ -77,7 +89,7 @@ export default function Join() {
             submitLabel={t('sync.joinFind')}
             onSubmit={async (input) => {
               try {
-                await join({ kind: 'github', config: input })
+                setFound(await findVault({ kind: 'github', config: input }))
                 return null
               } catch (cause) {
                 return explain(cause)

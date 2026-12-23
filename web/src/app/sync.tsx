@@ -20,12 +20,13 @@ import type {
 } from '../core/contracts/sync.ts'
 import type { Vault } from '../core/contracts/vault.ts'
 import type { SyncEngineImpl } from '../core/sync/engine.ts'
+import type { StoredVault } from '../core/sync/join.ts'
 import type { FsDirHandle } from '../core/sync/providers/folder.ts'
 import type { GitHubCheck } from '../core/sync/providers/github.ts'
 import type { SyncScheduler } from '../core/sync/scheduler.ts'
 import { request } from '../security/net.ts'
 import { type ChatSession, useSession } from './chat.tsx'
-import { useVault } from './vault.tsx'
+import { type JoinAccess, useVault, type VaultValue } from './vault.tsx'
 
 /*
  * End-to-end encrypted sync for the interface: the engine and the scheduler of an open session, the destinations this
@@ -447,39 +448,42 @@ export function SyncProvider({ children }: { readonly children: ReactNode }) {
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>
 }
 
-// Joining a vault from its store, before this device holds it
+// Joining a vault from its store, before this device holds it. First the store is read, which changes nothing; then the
+// vault it holds must open with what the user typed; only then does it take the place of the one on this device.
 
 export type JoinSource =
   | { readonly kind: 'github'; readonly config: Omit<GitHubDestination, 'kind'> }
   | { readonly kind: 'archive'; readonly bytes: Uint8Array }
 
-/**
- * Reads the vault a store holds and makes this device hold it, locked (Vault.join), in place of the `device` vault
- * this device started with: that vault and everything in it are deleted. The store is read first, so a lookup that
- * fails changes nothing. The destination (or the archive) is kept in this page's memory until the first unlock,
- * which stores it encrypted and syncs.
- */
-export async function joinFromStore(vault: Vault, source: JoinSource): Promise<void> {
+/** A vault found in a store, and what its first unlock here needs next. */
+export interface FoundVault {
+  readonly stored: StoredVault
+  readonly pending: PendingJoin
+}
+
+/** Reads the vault a store holds: its keyslots. Nothing changes on this device. */
+export async function findVault(source: JoinSource): Promise<FoundVault> {
   const [{ readStoredVault }, providers] = await Promise.all([import('../core/sync/join.ts'), loadProviders()])
   if (source.kind === 'github') {
-    const store = providers.githubStore({ ...source.config, http })
-    const stored = await readStoredVault(store)
-    pendingJoin = { kind: 'destination', config: { kind: 'github', ...source.config } }
-    await joinStored(vault, stored)
-    return
+    const stored = await readStoredVault(providers.githubStore({ ...source.config, http }))
+    return { stored, pending: { kind: 'destination', config: { kind: 'github', ...source.config } } }
   }
   const entries = await providers.readZip(source.bytes)
   const stored = await readStoredVault(providers.zipStore(entries))
-  pendingJoin = { kind: 'archive', entries }
-  await joinStored(vault, stored)
+  return { stored, pending: { kind: 'archive', entries } }
 }
 
-/** Joins `stored`; the pending destination goes if the vault would not take it. */
-async function joinStored(vault: Vault, stored: Parameters<Vault['join']>[0]): Promise<void> {
+/**
+ * Opens `found` with `access` and makes it the vault of this device, in place of the `device` vault this one started
+ * with, which is deleted with everything in it. An `access` that does not open it changes nothing. The destination (or
+ * the archive) is kept in this page's memory until the unlock, which stores it encrypted and syncs.
+ */
+export async function joinFound(vaults: VaultValue, found: FoundVault, access: JoinAccess): Promise<void> {
+  pendingJoin = found.pending
   try {
-    await vault.join(stored, { replaceDevice: true })
+    await vaults.join(found.stored, access)
   } catch (error) {
-    pendingJoin = null
+    if (vaults.vault.status().vaultId !== found.stored.vault) pendingJoin = null
     throw error
   }
 }

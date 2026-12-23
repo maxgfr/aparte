@@ -12,6 +12,7 @@ import {
   addProvider,
   attachPhoto,
   createVaultWithKit,
+  messageBox,
   newChat,
   openApp,
   send,
@@ -234,5 +235,49 @@ test('an exported archive carries the vault to a new device, and stays unreadabl
   await expect(listed).toBeVisible({ timeout: 60_000 })
   await listed.click()
   await expect(userMessages(b).first()).toContainText(question)
+  await contextB.close()
+})
+
+test('a vault that does not open replaces nothing on the device that joins it', async ({
+  page,
+  browser,
+  gates,
+  baseURL,
+}) => {
+  test.setTimeout(240_000)
+  const { passphrase, secretKey } = await createVaultWithKit(page)
+  await go(page, sync.navSync)
+  await page.getByRole('radio', { name: sync.kindZip, exact: true }).check()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: sync.zipExport, exact: true }).click(),
+  ])
+  const archive = await readFile(await download.path())
+
+  // B wrote something before it joins, and gets the passphrase wrong.
+  const contextB = await browser.newContext({ baseURL, serviceWorkers: 'block' })
+  await gates.watch(contextB)
+  const b = await contextB.newPage()
+  await openApp(b)
+  await messageBox(b).fill('Written before joining')
+  const pickArchive = async () => {
+    await b.getByRole('radio', { name: sync.joinArchive, exact: true }).check()
+    await b
+      .getByLabel(sync.joinArchivePick, { exact: true })
+      .setInputFiles({ name: 'vault.aparte.zip', mimeType: 'application/zip', buffer: archive })
+    await expect(b.getByText(sync.joinAccess, { exact: true })).toBeVisible(ANSWER_WAIT)
+  }
+  await go(b, sync.navSync)
+  await b.getByRole('link', { name: sync.welcomeJoin }).click()
+  await pickArchive()
+  await accessible(b, 'open the vault to join')
+  await b.getByLabel(vault.passphraseLabel, { exact: true }).fill(`${passphrase} not`)
+  await b.getByLabel(vault.secretKeyLabel, { exact: true }).fill(secretKey)
+  await b.getByRole('button', { name: vault.unlock, exact: true }).click()
+  await expect(b.getByText(vault.wrongWithSecretKey, { exact: true })).toBeVisible(ARGON2_WAIT)
+  // Its own vault still opens at the next start, with what it held.
+  await b.reload()
+  await go(b, chat.navNewChat)
+  await expect(messageBox(b)).toHaveValue('Written before joining', ANSWER_WAIT)
   await contextB.close()
 })

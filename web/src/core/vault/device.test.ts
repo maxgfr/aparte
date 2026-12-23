@@ -493,7 +493,12 @@ describe('joining a vault over a device vault', () => {
   async function elsewhere() {
     const remote = await page(`device-remote-${++dbCount}-${crypto.randomUUID()}`)
     const kit = await remote.vault.create({ passphrase: PASS })
-    return { vault: kit.vaultId, secretKey: kit.secretKey as string, keyslots: await remote.vault.keyslotFiles() }
+    return {
+      vault: kit.vaultId,
+      secretKey: kit.secretKey as string,
+      recoveryKey: kit.recoveryKey as string,
+      keyslots: await remote.vault.keyslotFiles(),
+    }
   }
 
   test('is refused unless asked to replace', async () => {
@@ -527,6 +532,42 @@ describe('joining a vault over a device vault', () => {
     await vault.unlock({ kind: 'passphrase', passphrase: PASS, secretKey: stored.secretKey })
     expect(vault.status().state).toBe('unlocked')
     expect(await readDraft(vault)).toBeNull()
+  })
+
+  test('with a credential, nothing is replaced until it opens the vault to join', async () => {
+    const { name, db, vault, events } = await deviceVault()
+    await writeDraft(vault, 'still here')
+    const stored = await elsewhere()
+    const { secretKey } = stored
+    const refused = [
+      [{ kind: 'passphrase', passphrase: WRONG, secretKey }, WrongSecretError],
+      [{ kind: 'passphrase', passphrase: PASS }, InvalidInputError],
+      [{ kind: 'passphrase', passphrase: PASS, secretKey: 'not a key' }, InvalidInputError],
+      [{ kind: 'recovery', recoveryKey: 'not a key' }, InvalidInputError],
+    ] as const
+    for (const [access, error] of refused) {
+      await expect(vault.join(stored, { replaceDevice: true, access })).rejects.toBeInstanceOf(error)
+      expect(vault.status().state).toBe('unlocked')
+      expect(vault.status().protection).toBe('device')
+      expect(await readDraft(vault)).toBe('still here')
+    }
+    expect(events).not.toContainEqual({ type: 'locked', reason: 'forced' })
+    const again = await reopen(db, name)
+    await again.vault.unlock({ kind: 'device' })
+    expect(await readDraft(again.vault)).toBe('still here')
+
+    await again.vault.join(stored, {
+      replaceDevice: true,
+      access: { kind: 'passphrase', passphrase: PASS, secretKey },
+    })
+    expect(again.vault.status()).toMatchObject({ state: 'locked', vaultId: stored.vault, protection: 'passphrase' })
+  })
+
+  test('a recovery key proves access too', async () => {
+    const { vault } = await deviceVault()
+    const stored = await elsewhere()
+    await vault.join(stored, { replaceDevice: true, access: { kind: 'recovery', recoveryKey: stored.recoveryKey } })
+    expect(vault.status()).toMatchObject({ state: 'locked', vaultId: stored.vault })
   })
 
   test('replaces a device vault whose slot no longer opens', async () => {
