@@ -217,7 +217,7 @@ test('a changed address takes the stored key along only when the user says so; d
   await expect(stored).toHaveCount(0)
 
   // With a key entered for the new address, the next change can keep it.
-  await page.getByLabel(chat.providerKey, { exact: true }).fill(`test-key-${randomUUID()}`)
+  await page.getByRole('textbox', { name: chat.providerKey, exact: true }).fill(`test-key-${randomUUID()}`)
   await page.getByRole('button', { name: chat.providerKeySave, exact: true }).click()
   await expect(stored).toBeVisible()
   await address.fill('https://third.example/v1')
@@ -255,7 +255,7 @@ test('a changed address of an MCP server takes its token along only when the use
   await page.getByLabel(mcp.url, { exact: true }).fill(SERVER_URL)
   await page.getByLabel(mcp.name, { exact: true }).fill('Notes')
   await page.getByRole('radio', { name: mcp.authBearer, exact: true }).check()
-  await page.getByLabel(mcp.token, { exact: true }).fill(token)
+  await page.getByRole('textbox', { name: mcp.token, exact: true }).fill(token)
   await page.getByRole('button', { name: mcp.create, exact: true }).click()
   await connected(page)
   // Off, so that the other host is not called at all.
@@ -278,7 +278,7 @@ test('a key typed for one provider is not in the form of the next one', async ({
   test.setTimeout(120_000)
   void providers
   await createVault(page)
-  const key = page.getByLabel(chat.providerKey, { exact: true })
+  const key = page.getByRole('textbox', { name: chat.providerKey, exact: true })
   await go(page, '#/providers/new?catalog=anthropic')
   await expect(page.getByRole('heading', { level: 1, name: 'Anthropic' })).toBeVisible()
   await key.fill(`test-key-${randomUUID()}`)
@@ -342,4 +342,15 @@ test('edits of a character and a lorebook wait for their Save on another screen;
   await leave()
   await go(page, lorebook)
   await expect(orders.last()).toHaveValue('1')
+
+  // The character's lorebook is one of its edits too.
+  await go(page, character)
+  await expect(page.getByRole('radio', { name: roleplay.characterNoLorebook, exact: true })).toBeChecked()
+  const book = page.getByRole('radio', { name: roleplay.untitledLorebook, exact: true })
+  await book.check()
+  await leave()
+  await go(page, character)
+  await expect(book).toBeChecked()
+  await page.getByRole('button', { name: roleplay.characterSave, exact: true }).click()
+  await expect(page.getByText(roleplay.notSaved)).toHaveCount(0)
 })
