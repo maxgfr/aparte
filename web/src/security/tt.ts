@@ -11,7 +11,7 @@ export const POLICY = 'aparte'
 export interface ScriptURLContext {
   /** The document URL relative URLs resolve against. */
   href: string
-  /** The app's base path (`/aparte/`). */
+  /** The app's base path (`/`, or `/aparte/` in a folder). */
   base: string
   /** Vite's dev server serves modules from source paths with queries (`src/x.ts?worker_file&type=module`). */
   dev?: boolean

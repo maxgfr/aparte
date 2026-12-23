@@ -7,7 +7,7 @@
  */
 
 /** Paths under the scope that navigate to the network, never to the app shell. */
-const NETWORK_NAVIGATIONS: readonly RegExp[] = [/^oauth-callback\.html$/, /^sandbox\//]
+const NETWORK_NAVIGATIONS: readonly RegExp[] = [/^oauth-callback\.html$/, /^move\.html$/, /^sandbox\//]
 
 /** The scope-relative path of `url`, percent-decoded; null outside the scope or when it does not decode. */
 export function scopePath(url: URL, origin: string, base: string): string | null {
@@ -21,7 +21,9 @@ export function scopePath(url: URL, origin: string, base: string): string | null
 
 /**
  * True when a navigation to `url` gets the precached app shell (navigateFallback semantics): every path in scope
- * but the OAuth callback and the sandbox pages, which must come from the network as they are.
+ * but the OAuth callback, the sandbox pages and `move.html`, which must come from the network as they are. The last one
+ * copies the data of the former address through a window it opens there: the app's own headers (its script policy, and
+ * COOP, which would cut that window off) would break it.
  */
 export function servesAppShell(url: URL, origin: string, base: string): boolean {
   const path = scopePath(url, origin, base)

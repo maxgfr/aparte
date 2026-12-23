@@ -112,7 +112,7 @@ test('an allowlisted host is refused to a test that did not declare its purpose'
   const own = new Gates(new URL(baseURL ?? '').origin, [{ origin: 'https://sync.test', purposes: ['sync'] }], [])
   expect(own.check('https://sync.test/room')).toBe(false)
   expect(own.check('wss://sync.test/room')).toBe(false)
-  expect(own.check(`${new URL(baseURL ?? '').origin}/aparte/sw.js`)).toBe(true)
+  expect(own.check(`${new URL(baseURL ?? '').origin}/sw.js`)).toBe(true)
   expect(own.check('data:text/plain,hi')).toBe(true)
   // A blob: URL of an opaque-origin frame (as WebKit reports it) is the page's own bytes, not a request.
   expect(own.check('blob:null/5e1b0c2a-2d3c-4b8e-9a0f-1c2d3e4f5a6b')).toBe(true)

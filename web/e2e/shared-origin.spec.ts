@@ -15,11 +15,13 @@ import {
 } from './fixtures/chat-ui.ts'
 import { dumpStorage, plaintextHits } from './fixtures/storage.ts'
 import { expect, type Gates, test } from './gates.ts'
+import { SHARED_BASE as BASE, SHARED_URL } from './shared-build.ts'
 
 /*
- * The shared origin. maxgfr.github.io serves every GitHub Pages site of the account, so a page under another path
- * (here `/evil/`, served by the test on the app's own origin) shares Aparté's IndexedDB, CacheStorage, service worker
- * registrations and BroadcastChannels. These tests play that page and check each defence the app has against it
+ * The shared origin. The published app has an origin of its own, but its first address, maxgfr.github.io, serves every
+ * GitHub Pages site of the account, and a self-hosted copy may live in such a folder too. There, a page under another
+ * path (here `/evil/`, served by the test on the app's own origin) shares Aparté's IndexedDB, CacheStorage, service
+ * worker registrations and BroadcastChannels. These tests play that page and check each defence the app has against it
  * (docs/security-model.md, "Shared origin"):
  *
  * - what it reads from the app's storage is ciphertext;
@@ -39,8 +41,8 @@ import { expect, type Gates, test } from './gates.ts'
  * origin) is listed in docs/security-model.md; only a dedicated origin removes it.
  */
 
-/** The path the build is served under. */
-const BASE = process.env.VITE_BASE ?? '/aparte/'
+/** The build served in a folder: at the root of an origin, no other site shares it. */
+test.use({ baseURL: SHARED_URL })
 
 /** A marker no build file contains: finding it in what the app serves means a planted entry was served. */
 const PLANTED = 'planted-by-a-sibling-site'

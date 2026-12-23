@@ -12,7 +12,7 @@ import { defineConfig, devices } from '@playwright/test'
 if (process.env.CI) throw new Error('The live suite talks to real providers with real keys and never runs in CI')
 
 const port = Number(process.env.E2E_PORT ?? 4174)
-const base = process.env.VITE_BASE ?? '/aparte/'
+const base = process.env.VITE_BASE ?? '/'
 const origin = `http://localhost:${port}`
 const preview = `bunx vite preview --port ${port} --strictPort`
 const command = process.env.E2E_NO_BUILD === '1' ? preview : `bunx vite build && ${preview}`

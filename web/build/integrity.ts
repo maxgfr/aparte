@@ -22,8 +22,8 @@ export type ManifestTransform = (entries: ManifestEntry[]) => Promise<ManifestTr
 /**
  * A Workbox manifest transform that stamps every precached file with the SRI digest of its built bytes
  * (`integrity: 'sha256-...'`). The service worker installs each entry with `fetch(url, { integrity })` and checks
- * the digest again before every response it serves from CacheStorage, which every app on the shared
- * `maxgfr.github.io` origin can write to.
+ * the digest again before every response it serves from CacheStorage, which every app of a shared
+ * origin can write to.
  *
  * `dir` is the build output the entries are relative to (Workbox's `globDirectory`, Vite's `outDir`), or a function
  * returning it once the build has resolved it: Workbox passes no compilation to transforms outside webpack, so the

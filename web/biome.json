@@ -10,6 +10,8 @@
     "includes": [
       "**",
       "!dist",
+      "!dist-shared",
+      "!public/move.html",
       "!dev-dist",
       "!coverage",
       "!playwright-report",

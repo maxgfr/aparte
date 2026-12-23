@@ -9,9 +9,9 @@
  */
 
 export interface PolicyOptions {
-  /** The origin the app is served from, without a trailing slash (`https://maxgfr.github.io`). */
+  /** The origin the app is served from, without a trailing slash (`https://aparte.maxgfr.fr`). */
   origin: string
-  /** The path the app is served under, with both slashes (`/aparte/`). */
+  /** The path the app is served under, with both slashes (`/`, or `/aparte/` in a folder). */
   base: string
   /** `vite serve`: inline React refresh preamble, HMR web socket, no Trusted Types, no path restriction. */
   dev?: boolean
@@ -53,9 +53,9 @@ function serialize(directives: ReadonlyArray<readonly [string, ...string[]]>): s
 
 /**
  * The app's policy. In production every script, style, font, manifest and worker must come from `<origin><base>`
- * (not just the origin: other projects share `maxgfr.github.io`), WebAssembly may compile but JavaScript may not be
- * evaluated, and every script URL sink requires a Trusted Type from the `aparte` policy (`dompurify` is reserved for
- * the sanitiser). Sandboxed frames for untrusted content live under `<base>sandbox/`.
+ * (not just the origin: a copy in a folder may share it with other sites), WebAssembly may compile but JavaScript may
+ * not be evaluated, and every script URL sink requires a Trusted Type from the `aparte` policy (`dompurify` is reserved
+ * for the sanitiser). Sandboxed frames for untrusted content live under `<base>sandbox/`.
  */
 export function contentSecurityPolicy(o: PolicyOptions): string {
   checkOptions(o)

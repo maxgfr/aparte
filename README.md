@@ -5,8 +5,10 @@ keys or on your own hardware, and keeps conversations, documents and photos encr
 to storage you own. There is no account and no server: the app is a static site, and a Rust CLI opens the same vault
 from the terminal.
 
-**App:** <https://maxgfr.github.io/aparte/> (installable as a PWA on desktop, Android and iPhone; the shell works
-offline).
+**App:** <https://aparte.maxgfr.fr/> (installable as a PWA on desktop, Android and iPhone; the shell works
+offline). It was first served from `https://maxgfr.github.io/aparte/`, and a browser keeps the data of each address
+apart: [move.html](https://aparte.maxgfr.fr/move.html) copies the vault from there, inside the browser
+([what then opens it](docs/security-model.md#the-first-address)).
 
 ## Features
 
@@ -34,8 +36,8 @@ offline).
 
 - Everything the app stores on the device is encrypted (AES-256-GCM under a master key), except public code, public
   model files and interface preferences. On first launch the master key is wrapped by a non-extractable key the
-  browser keeps, so the chat is usable at once; that does not stop someone at the same browser, or another site of
-  the shared origin, from opening it. "Protect with a passphrase" in the settings wraps it instead by Argon2id from
+  browser keeps, so the chat is usable at once; that does not stop someone at the same browser from
+  opening it. "Protect with a passphrase" in the settings wraps it instead by Argon2id from
   your passphrase and the Secret Key of the Emergency Kit, turns on the lock screen and the auto-lock, and is needed
   for sync.
 - A sync destination sees ciphertext, sizes and times only, and devices detect a destination that rolls back or
@@ -45,13 +47,13 @@ offline).
 - Every request goes through one module, over HTTPS (or to a model server on this machine), without cookies or a
   referrer; the About screen lists every origin contacted this session. A strict Content-Security-Policy and Trusted
   Types keep any other code from running, and model output is rendered without images, scripts or frames.
-- The app on `maxgfr.github.io` shares its origin with other sites of the same account; what that allows, and what it
-  does not, is in [docs/security-model.md](docs/security-model.md). [docs/self-hosting.md](docs/self-hosting.md)
-  explains how to run it on an origin of its own.
+- The app has an origin of its own. A copy served from a folder of an address it shares with other sites gives them
+  some access; what that allows, and what it does not, is in [docs/security-model.md](docs/security-model.md).
+  [docs/self-hosting.md](docs/self-hosting.md) explains how to run your own copy.
 
 ## Install
 
-- **Web app:** open <https://maxgfr.github.io/aparte/> and start chatting. Protect the vault with a passphrase from
+- **Web app:** open <https://aparte.maxgfr.fr/> and start chatting. Protect the vault with a passphrase from
   the settings (More, Passphrase protection) and keep the Emergency Kit before you rely on it or sync. To install it,
   use the browser's install action (Add to Home Screen on iPhone).
 - **CLI:** `brew install maxgfr/tap/aparte` on macOS or Linux, or a binary from the
@@ -65,7 +67,7 @@ The web app lives in `web/` (Bun, Vite, React, TypeScript), the CLI in `crates/`
 vectors in `spec/`.
 
 ```sh
-cd web && bun install && bun run dev      # http://localhost:5173/aparte/
+cd web && bun install && bun run dev      # http://localhost:5173/
 cd web && bun run check                   # types, lint, unit tests, build, security scan, size budget
 cd web && E2E_PORT=4530 bunx playwright test   # builds for the preview origin; Chromium, WebKit, Firefox, with axe
 cd web && bun run test:live               # real providers, on your machine only (see below)

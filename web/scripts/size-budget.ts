@@ -10,7 +10,7 @@ import { gzipSync } from 'node:zlib'
 
 export const BUDGET = 150 * 1024
 
-/** `assets/x.js` for `/aparte/assets/x.js` or `https://host/aparte/assets/x.js`, relative to `dist`. */
+/** `assets/x.js` for `<base>assets/x.js` or `https://host<base>assets/x.js`, relative to `dist`. */
 export function distPath(ref: string, base: string): string {
   const path = ref.replace(/^https?:\/\/[^/]+/, '')
   return path.startsWith(base) ? path.slice(base.length) : path.replace(/^\/+/, '')
@@ -59,7 +59,7 @@ async function main(): Promise<number> {
     console.error('size: dist/index.html is missing; run `bun run build` first')
     return 1
   }
-  const base = process.env.VITE_BASE ?? '/aparte/'
+  const base = process.env.VITE_BASE ?? '/'
   const entries = htmlScripts(await Bun.file(index).text()).map((ref) => distPath(ref, base))
   if (entries.length === 0) {
     console.error('size: no initial JavaScript found in dist/index.html')

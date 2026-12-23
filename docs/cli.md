@@ -225,8 +225,9 @@ It offers `read`, `grep`, `find`, `ls` and a read-only `git` over the directory 
 The full rules are in [spec/MCP-BRIDGE.md](../spec/MCP-BRIDGE.md). In order, before anything reaches a server:
 
 1. `Host` must be `127.0.0.1:<port>` or `localhost:<port>` (else 421), which stops DNS rebinding.
-2. `Origin`, when sent, must be `https://maxgfr.github.io`, or `http://localhost` or `http://127.0.0.1` on any port
-   (else 403). A native client sends none. A self-hosted copy of the web app on another origin cannot use the bridge.
+2. `Origin`, when sent, must be `https://aparte.maxgfr.fr`, `https://maxgfr.github.io` (the app's first address), or
+   `http://localhost` or `http://127.0.0.1` on any port (else 403). A native client sends none. A self-hosted copy of
+   the web app on another origin cannot use the bridge.
 3. A URL with a query is refused (400): the token is never accepted from a URL.
 4. A CORS preflight is answered without the token; every other request needs `Authorization: Bearer <token>` (else
    401), compared in constant time.

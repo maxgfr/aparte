@@ -1,6 +1,7 @@
 .impeccable/
 node_modules/
 dist/
+dist-shared/
 dev-dist/
 coverage/
 playwright-report/

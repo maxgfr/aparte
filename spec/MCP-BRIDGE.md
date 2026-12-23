@@ -45,7 +45,8 @@ Checked in this order, before any MCP processing or any upstream contact:
 1. `Host` must be `127.0.0.1:<port>` or `localhost:<port>`, with the port listened on (and an absolute-form request
    target must name the same). Otherwise **421**.
 2. `Origin`, when present, must be one of:
-   - `https://maxgfr.github.io` (the web app),
+   - `https://aparte.maxgfr.fr` (the web app),
+   - `https://maxgfr.github.io` (its first address, where an installed copy may still run),
    - `http://localhost` or `http://localhost:<port>`, any port (a development or preview server),
    - `http://127.0.0.1` or `http://127.0.0.1:<port>`, any port (the same servers opened by address).
 
@@ -167,10 +168,10 @@ method, unknown tool, a failing tool) are ordinary JSON-RPC responses with statu
 
 ## Threat model
 
-- **A shared origin.** The web app lives on `https://maxgfr.github.io`, an origin shared by every project page of
-  that GitHub account. Any page of that origin, and any page served from `localhost` or `127.0.0.1`, passes the
-  Origin rule. The token is what keeps them out: it is typed by the user into the app, never sent by the CLI to the
-  browser, never in a URL a page could read from history or `Referer`.
+- **A shared origin.** The web app has an origin of its own, but its first address, `https://maxgfr.github.io`, is
+  shared by every project page of that GitHub account and still passes. Any page of that origin, and any page served
+  from `localhost` or `127.0.0.1`, passes the Origin rule. The token is what keeps them out: it is typed by the user
+  into the app, never sent by the CLI to the browser, never in a URL a page could read from history or `Referer`.
 - **Other web pages.** A page from any other origin is refused (403) before the token is even checked, and gets no
   CORS headers, so it can neither call the server nor read an answer. Simple requests a browser sends without a
   preflight still carry the page's `Origin` and are refused the same way.

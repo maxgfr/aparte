@@ -1,8 +1,8 @@
 # Aparté
 
-Private AI chat that runs entirely in the browser (a PWA on GitHub Pages under `/aparte/`, no server), plus a
-compatible Rust CLI. Monorepo: `web/` (TypeScript, Bun, Vite, React), `crates/` (Rust workspace), `spec/` (shared
-format, vectors, fixtures).
+Private AI chat that runs entirely in the browser (a PWA on GitHub Pages at `https://aparte.maxgfr.fr/`, no server),
+plus a compatible Rust CLI. Monorepo: `web/` (TypeScript, Bun, Vite, React), `crates/` (Rust workspace), `spec/`
+(shared format, vectors, fixtures).
 
 ## Commands
 

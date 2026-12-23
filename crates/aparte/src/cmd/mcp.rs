@@ -777,8 +777,9 @@ fn bridge(ctx: &Ctx, a: BridgeArgs) -> anyhow::Result<ExitCode> {
         }
         show_token(&token, source.as_deref());
         eprintln!(
-            "aparte: open to {} and http://localhost or 127.0.0.1 pages; Ctrl-C stops the bridge",
-            aparte_mcp::loopback::APP_ORIGIN
+            "aparte: open to {}, {} and http://localhost or 127.0.0.1 pages; Ctrl-C stops the bridge",
+            aparte_mcp::loopback::APP_ORIGIN,
+            aparte_mcp::loopback::FORMER_APP_ORIGIN
         );
         let outcome = server.serve(Arc::new(token), bridge.clone(), interrupted()).await;
         bridge.shutdown().await;

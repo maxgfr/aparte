@@ -21,17 +21,17 @@ server that is down from one that refuses the app's origin.
 ### CORS
 
 A page can read a local server's answers only if the server allows the page's origin. For the deployed app the origin
-is `https://maxgfr.github.io` (a self-hosted copy uses its own; the help on the screen shows the right one).
+is `https://aparte.maxgfr.fr` (a self-hosted copy uses its own; the help on the screen shows the right one).
 
 - **Ollama:** start it with the origin allowed:
 
   ```sh
-  OLLAMA_ORIGINS=https://maxgfr.github.io ollama serve
+  OLLAMA_ORIGINS=https://aparte.maxgfr.fr ollama serve
   ```
 
   On macOS with the menu bar app, set the variable for it with
-  `launchctl setenv OLLAMA_ORIGINS https://maxgfr.github.io`, then restart Ollama. Several origins are separated by
-  commas.
+  `launchctl setenv OLLAMA_ORIGINS https://aparte.maxgfr.fr`, then restart Ollama. Several origins are separated by
+  commas. An origin set for the app's first address, `https://maxgfr.github.io`, no longer lets it in.
 - **LM Studio:** open the server settings, turn on **Enable CORS**, and start the server.
 - **Jan:** allow the origin in its API server settings.
 - **Another server:** allow the origin in its CORS settings (`Access-Control-Allow-Origin`), for `GET` and `POST`
@@ -40,8 +40,8 @@ is `https://maxgfr.github.io` (a self-hosted copy uses its own; the help on the 
 ### Browser permissions and limits
 
 - **Chrome and Edge** ask whether the site may reach devices on your local network. Allow it. The permission is given
-  to the whole origin `https://maxgfr.github.io`, so to every site published there, not only to Aparté
-  ([docs/security-model.md](security-model.md#shared-origin)); a self-hosted copy on its own origin avoids that.
+  to the whole origin, `https://aparte.maxgfr.fr`, which serves nothing but Aparté. A self-hosted copy on a shared
+  origin gives it to every site published there ([docs/security-model.md](security-model.md#shared-origin)).
 - **Safari** may refuse calls from a secure page to `http://localhost`. Use Chrome, Edge or Firefox, or serve the model
   over `https`.
 - A server elsewhere on your network needs `https` (a reverse proxy with a certificate) and the same CORS rule.

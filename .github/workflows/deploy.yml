@@ -1,5 +1,5 @@
 name: Deploy
-# Builds the web app for https://maxgfr.github.io/aparte/, deploys it to GitHub Pages, then checks that the
+# Builds the web app for https://aparte.maxgfr.fr/, deploys it to GitHub Pages, then checks that the
 # live site serves exactly this build with its Content-Security-Policy.
 on:
   workflow_call:
@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 env:
   BUN_VERSION: 1.4.3
-  SITE_URL: https://maxgfr.github.io/aparte/
+  SITE_URL: https://aparte.maxgfr.fr/
 jobs:
   build:
     name: Build
@@ -61,7 +61,7 @@ jobs:
       - name: Build
         working-directory: web
         env:
-          VITE_BASE: /aparte/
+          VITE_BASE: /
           APP_VERSION: ${{ inputs.version }}
         run: bun run build
       - run: bun run scan

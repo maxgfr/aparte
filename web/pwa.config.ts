@@ -69,6 +69,8 @@ export function pwaOptions(base: string): Partial<VitePWAOptions> {
         'sandbox/**',
         // The OAuth callback must always come from the network as deployed.
         'oauth-callback.html',
+        // The page that copies the data of the former address: from the network as well, never from the precache.
+        'move.html',
         // Heavy optional runtimes load on demand, pinned by hash in code, never at install.
         'pyodide/**',
         'ort/**',

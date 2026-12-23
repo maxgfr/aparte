@@ -15,7 +15,8 @@ web
 
 Delegated, set by the brief: Bun 1.4 (package manager, scripts, `bun test`), Vite 8 + vite-plugin-pwa 2, React 19,
 wouter, TypeScript 7 strict, native CSS (custom-property tokens), Biome 2, Playwright + axe for the UI. Static hosting
-on GitHub Pages under `/aparte/`; no server of any kind. A Rust CLI (`crates/`) reads and writes the same sync format.
+on GitHub Pages at `https://aparte.maxgfr.fr/`; no server of any kind. A Rust CLI (`crates/`) reads and writes the same
+sync format.
 
 ## Users
 
@@ -54,7 +55,7 @@ transparency panel together.
   document search, voice input and output.
 - The first launch lands in a chat: the vault exists at once, encrypted on the device under a key the browser keeps
   and will not export, and opens with no prompt. That is safe from a look at the stored data, not from someone at
-  the same browser or another site of the shared origin, and it cannot sync; the settings say so.
+  the same browser, and it cannot sync; the settings say so.
 - Protecting the vault with a passphrase and the Secret Key of the Emergency Kit is a choice in the settings; from
   then on the app is locked behind them, locks itself when idle, and can sync. Unlocking decrypts locally. Passkey
   unlock is reserved to builds served from a dedicated origin and not offered yet.
@@ -65,7 +66,7 @@ transparency panel together.
 
 ## Capabilities and Constraints
 
-- Strictly client-only PWA on a shared origin (`maxgfr.github.io`); installable on iPhone, Android and desktop; the
+- Strictly client-only PWA on an origin of its own (`aparte.maxgfr.fr`); installable on iPhone, Android and desktop; the
   shell works offline.
 - Security baseline is part of the product, not an implementation detail: strict CSP, Trusted Types, no third-party
   script, style, font or CDN, all requests through one audited module, untrusted code only in sandbox frames, nothing

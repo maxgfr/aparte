@@ -1,9 +1,10 @@
 # Self-hosting
 
-The deployed app at `https://maxgfr.github.io/aparte/` shares its origin with every other GitHub Pages site of the
-account, and [docs/security-model.md](security-model.md#shared-origin) lists what another site of that origin can
-still do. Serving the app from an origin of its own removes all of it: no other page can read its storage, unregister
-its service worker, open or frame it, or share its permissions.
+The deployed app at `https://aparte.maxgfr.fr/` has an origin of its own. A copy served from a folder of an address with
+other sites (a GitHub Pages project page, for one) shares its origin with them, and
+[docs/security-model.md](security-model.md#shared-origin) lists what another site of that origin can still do. Serving
+the app from an origin of its own removes all of it: no other page can read its storage, unregister its service worker,
+open or frame it, or share its permissions.
 
 ## Choose an origin
 
@@ -27,9 +28,9 @@ bun run scan            # the security scan of the source and of the build
 
 | Variable | Default | |
 |---|---|---|
-| `VITE_ORIGIN` | `https://maxgfr.github.io` | the origin, without a trailing slash |
-| `VITE_BASE` | `/aparte/` | the path, starting and ending with `/` |
-| `DEDICATED_ORIGIN` | unset | `1` marks the build as served from an origin of its own |
+| `VITE_ORIGIN` | `https://aparte.maxgfr.fr` | the origin, without a trailing slash |
+| `VITE_BASE` | `/` | the path, starting and ending with `/` |
+| `DEDICATED_ORIGIN` | `1` for the default origin, else unset | `1` marks the build as served from an origin of its own |
 | `APP_VERSION` | the latest tag | the version the About screen shows |
 
 The site is `web/dist`: upload it as is. Routing uses the URL fragment (`#/chat/...`), so the server needs no rewrite
@@ -64,9 +65,10 @@ Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=()
 ```
 
 - On the worker scripts (`assets/*.worker-*.js`), the worker policy: `workerHeaders()` in the same file prints it.
-- **Not** on `sandbox/runner.html`, `sandbox/artifact.html` or `oauth-callback.html`: each carries its own policy in
-  its markup, and the app's policy would stop them (the sandbox pages run `blob:` workers, the callback an inline
-  script allowed by its hash). `X-Content-Type-Options`, `Referrer-Policy` and HSTS suit them too.
+- **Not** on `sandbox/runner.html`, `sandbox/artifact.html`, `oauth-callback.html` or `move.html`: each carries its own
+  policy in its markup, and the app's policy would stop them (the sandbox pages run `blob:` workers, the callback an
+  inline script allowed by its hash; `move.html`, which only serves the published app, needs the window it opens).
+  `X-Content-Type-Options`, `Referrer-Policy` and HSTS suit them too.
 - Everywhere: `X-Content-Type-Options: nosniff`, and HSTS.
 - Types: `.js` as `text/javascript`, `.webmanifest` as `application/manifest+json`, `.wasm` as `application/wasm`.
 - Caching: `assets/` files are named by their content and may be cached for a year (`immutable`); `index.html`,
@@ -84,8 +86,8 @@ by the service worker; the server never sees it.
 - **Local model servers:** allow the new origin (`OLLAMA_ORIGINS=https://chat.example.dev ollama serve`), see
   [docs/local-models.md](local-models.md). Chrome's local network permission then belongs to this origin alone.
 - **MCP servers with OAuth:** the redirect address is `<origin><base>oauth-callback.html`.
-- **The CLI's MCP bridge** accepts requests from `https://maxgfr.github.io` and from `localhost` or `127.0.0.1` pages
-  only; a copy on another origin cannot use it.
+- **The CLI's MCP bridge** accepts requests from `https://aparte.maxgfr.fr`, `https://maxgfr.github.io` and
+  `localhost` or `127.0.0.1` pages only; a copy on another origin cannot use it.
 - **Data:** a new origin has its own, empty storage. Join the vault from its sync destination or an archive, with the
   passphrase and the Secret Key.
 
@@ -96,8 +98,11 @@ budget. The end-to-end suite runs the production build in Chromium, WebKit and F
 
 ```sh
 bunx playwright install chromium firefox webkit
-E2E_PORT=4530 bunx playwright test        # builds for http://localhost:4530/aparte/ and serves it
+E2E_PORT=4530 bunx playwright test        # builds for http://localhost:4530/ and serves it
 ```
+
+The shared-origin tests need the app in a folder of an origin another site is on: the run also builds one into
+`dist-shared` and serves it at `http://localhost:4630/aparte/` (100 above `E2E_PORT`).
 
 Firefox runs Web Audio only through a sound server. On a Linux machine without one, the dictation spec needs a
 PulseAudio null sink: start it as the `web-e2e` job of `.github/workflows/ci.yml` does and name its socket in
@@ -108,7 +113,7 @@ PulseAudio null sink: start it as the `web-e2e` job of `.github/workflows/ci.yml
 `scripts/verify-deploy.sh` checks that a live copy is exactly a build of this repository. From the repository root:
 
 ```sh
-scripts/verify-deploy.sh                                          # https://maxgfr.github.io/aparte/
+scripts/verify-deploy.sh                                          # https://aparte.maxgfr.fr/
 scripts/verify-deploy.sh --site https://chat.example.dev/ --no-attestation --rebuild <commit> --version <x.y.z>
 ```
 

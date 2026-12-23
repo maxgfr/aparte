@@ -37,6 +37,21 @@ test('navigations in scope get the app shell, except the OAuth callback and the 
   expect(servesAppShell(u('/cursus/'), origin, base)).toBe(false)
 })
 
+test('at the root of an origin of its own, every path is the app’s but the pages left to the network', () => {
+  const own = 'https://aparte.maxgfr.fr'
+  const at = (path: string) => new URL(path, own)
+  expect(scopePath(at('/'), own, '/')).toBe('')
+  expect(scopePath(at('/assets/a.js'), own, '/')).toBe('assets/a.js')
+  expect(servesAppShell(at('/'), own, '/')).toBe(true)
+  expect(servesAppShell(at('/index.html'), own, '/')).toBe(true)
+  for (const path of ['/oauth-callback.html?code=abc', '/sandbox/artifact.html', '/move.html', '/move.html?x=1#y'])
+    expect(servesAppShell(at(path), own, '/')).toBe(false)
+  expect(isShareTarget('POST', at('/share'), own, '/')).toBe(true)
+  expect(fromOwnWindow({ type: 'window', frameType: 'top-level', url: `${own}/#/chat` }, own, '/')).toBe(true)
+  // The page that copies the data of the first address is not a window of the app.
+  expect(fromOwnWindow({ type: 'window', frameType: 'top-level', url: `${own}/move.html` }, own, '/')).toBe(false)
+})
+
 test('worker scripts are told apart from other destinations', () => {
   expect(isWorkerDestination('worker')).toBe(true)
   expect(isWorkerDestination('sharedworker')).toBe(true)

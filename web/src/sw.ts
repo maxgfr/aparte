@@ -3,7 +3,7 @@
  *
  * It precaches the build with Workbox and serves it offline, but it trusts nothing it reads back from
  * CacheStorage: every precached response is checked against the SRI digest the build injected into this script
- * (see src/pwa/precache.ts for the threat, the shared `maxgfr.github.io` origin). It adds the security headers
+ * (see src/pwa/precache.ts for the threat, an origin shared with other sites). It adds the security headers
  * GitHub Pages cannot send (a header Content-Security-Policy with `frame-ancestors`, COOP, CORP, Permissions-Policy)
  * to every navigation it answers, and a worker policy to worker scripts. It caches nothing at runtime: API traffic
  * (providers, MCP, sync) is never seen by the cache. The limits of what a worker can enforce (first visit,
@@ -42,12 +42,12 @@ import { securityHeaders, workerHeaders } from './security/policy.ts'
 
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Array<string | PrecacheEntry> }
 
-/** The scope this worker was registered for (`/aparte/` on GitHub Pages), which is also the app's base path. */
+/** The scope this worker was registered for (`/` on the published site), which is also the app's base path. */
 const scope = new URL(self.registration.scope)
 const base = scope.pathname
 const origin = self.location.origin
 
-// Cache names read `aparte-precache-v2-<scope>`: obviously this app's, and distinct per scope on the shared origin.
+// Cache names read `aparte-precache-v2-<scope>`: obviously this app's, and distinct per scope on a shared origin.
 setCacheNameDetails({ prefix: 'aparte' })
 
 /**

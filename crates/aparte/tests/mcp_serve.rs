@@ -412,12 +412,12 @@ fn the_bridge_relays_a_configured_server_to_the_web_app_only() {
     let token = run.token();
     let (addr, path) = addr_of(&url);
     let bearer = format!("Bearer {token}");
-    let app = "https://maxgfr.github.io";
+    let app = "https://aparte.maxgfr.fr";
 
     let refused = [
         JSON,
         ("authorization", bearer.as_str()),
-        ("origin", "https://maxgfr.github.io.evil.example"),
+        ("origin", "https://aparte.maxgfr.fr.evil.example"),
     ];
     let (status, headers, _) = http(&addr, "POST", &path, &refused, &rpc(1, "initialize", json!({})));
     assert_eq!(status, 403);

@@ -18,7 +18,7 @@ unless they prefer otherwise.
 
 | Component | Supported |
 |---|---|
-| Web app at <https://maxgfr.github.io/aparte/> | The deployed version only: every fix ships there. |
+| Web app at <https://aparte.maxgfr.fr/> | The deployed version only: every fix ships there. |
 | Self-hosted web builds | Builds of the latest `main`. |
 | CLI (`aparte`) | The latest release. Earlier releases are not patched; upgrade with `brew upgrade aparte`. |
 | Sync format `aparte/1` | Supported. A flaw in the format itself is fixed by a new format version ([spec/FORMAT.md](spec/FORMAT.md)). |
@@ -38,8 +38,8 @@ In scope:
 Out of scope:
 
 - the limits [docs/security-model.md](docs/security-model.md) documents, unless you find a way past the defence it
-  describes: for example, that another site of `maxgfr.github.io` can delete the app's storage or phish on the same
-  origin, or that a sync host can withhold data from a new device;
+  describes: for example, that another site can delete the app's storage or phish on the same origin when a copy
+  shares its origin, or that a sync host can withhold data from a new device;
 - model providers, MCP servers, sync storage and local model servers the user chooses, and what they do with the data
   they are sent;
 - a compromised device, browser profile, browser extension or operating system;

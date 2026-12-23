@@ -60,7 +60,7 @@ it is:
 ```json
 [
   {
-    "AllowedOrigins": ["https://maxgfr.github.io"],
+    "AllowedOrigins": ["https://aparte.maxgfr.fr"],
     "AllowedMethods": ["GET", "PUT", "DELETE", "HEAD"],
     "AllowedHeaders": ["*"],
     "ExposeHeaders": ["ETag", "Date"],
@@ -70,9 +70,9 @@ it is:
 ```
 
 Paste it in the bucket's CORS settings (the AWS and R2 consoles take this JSON; MinIO's `mc cors set` and B2 take the
-same rule as S3 `PutBucketCors` XML). A self-hosted copy uses its own origin instead. Without the rule, every request
-fails as "no answer (offline, or the bucket's CORS rule)". Before saving, the app lists the bucket's `fmt/` prefix to
-check access.
+same rule as S3 `PutBucketCors` XML). A self-hosted copy uses its own origin instead. A bucket set up for the app's
+first address names `https://maxgfr.github.io`: replace it, or list both. Without the rule, every request fails as "no
+answer (offline, or the bucket's CORS rule)". Before saving, the app lists the bucket's `fmt/` prefix to check access.
 
 ## Folder on this computer
 

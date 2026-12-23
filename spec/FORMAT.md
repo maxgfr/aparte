@@ -749,7 +749,8 @@ which device is which beyond its `dtag`, file names or types, or exact sizes.
 - **The Secret Key protects the remote, not the device.** Someone with a copy of the browser profile has the wrapped
   Secret Key and its device key ([11.2](#112-meta-entries)); only the passphrase and Argon2 stand between them and the
   vault.
-- **Shared origin.** On `maxgfr.github.io` any page of that origin can read the IndexedDB database. It finds only
+- **Shared origin.** Where the app shares its origin with other sites (as on `maxgfr.github.io`, its first address), any
+  page of that origin can read the IndexedDB database. It finds only
   ciphertext, keyslots and the wrapped Secret Key, but can use the device key and can delete everything.
 - **A damaged object is reported, not repaired.** An object a store holds damaged is refused by every reader
   (`tampered` after a few attempts); the devices that hold an intact copy do not upload it again, since the store

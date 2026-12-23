@@ -22,7 +22,7 @@
           { "path": "dist/SHA256SUMS", "name": "SHA256SUMS" }
         ],
         "releaseNameTemplate": "Aparté <%= nextRelease.version %>",
-        "releaseBodyTemplate": "<%= nextRelease.notes %>\n\nThe web app is live at https://maxgfr.github.io/aparte/.\n\nPrebuilt `aparte` CLI binaries for macOS and Linux (arm64, x86_64). Install with Homebrew: `brew install maxgfr/tap/aparte`, or download the binary for your platform, check it against SHA256SUMS and its build provenance (`gh attestation verify aparte-<target> --repo maxgfr/aparte`).",
+        "releaseBodyTemplate": "<%= nextRelease.notes %>\n\nThe web app is live at https://aparte.maxgfr.fr/.\n\nPrebuilt `aparte` CLI binaries for macOS and Linux (arm64, x86_64). Install with Homebrew: `brew install maxgfr/tap/aparte`, or download the binary for your platform, check it against SHA256SUMS and its build provenance (`gh attestation verify aparte-<target> --repo maxgfr/aparte`).",
         "successComment": false,
         "failComment": false,
         "releasedLabels": false

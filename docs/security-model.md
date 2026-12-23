@@ -23,7 +23,7 @@ part of this model and are summarised below.
 | A network observer | see TLS metadata | HTTPS only, except to a model server on this machine's loopback |
 | A model provider or an MCP server the user chose | read what is sent to it, answer anything | sends only what the conversation needs; its answers are untrusted (sanitised rendering, tool approvals, sandboxes) |
 | Model output, a fetched page, a tool result, an artifact (prompt injection) | make the model ask for anything | no tool with effects runs without approval; untrusted code runs only in sandbox frames; rendered output cannot load anything |
-| Another site of the shared origin `maxgfr.github.io` | everything a page of the same origin can do | see [Shared origin](#shared-origin): it finds ciphertext, cannot get its code served as Aparté, and cannot frame Aparté or keep a handle on an Aparté window while the service worker controls it |
+| Another site of the same origin, for a copy that shares it (as the first address, `maxgfr.github.io`, did) | everything a page of the same origin can do | see [Shared origin](#shared-origin): it finds ciphertext, cannot get its code served as Aparté, and cannot frame Aparté or keep a handle on an Aparté window while the service worker controls it |
 | Someone with a copy of the device's browser profile | read the IndexedDB database | ciphertext and keyslots; only the passphrase and Argon2id protect the vault ([FORMAT §14](../spec/FORMAT.md#14-known-limits)); a vault no passphrase protects yet opens with the profile copy ([Before a passphrase](#before-a-passphrase)) |
 | Someone who uses this browser | open the app | a vault a passphrase protects shows the lock screen and locks after 5 idle minutes; a vault no passphrase protects yet opens for them ([Before a passphrase](#before-a-passphrase)) |
 
@@ -76,9 +76,9 @@ archive for the token.
 
 - **Content-Security-Policy.** Every page carries a `<meta>` policy written at build time
   (`web/src/security/policy.ts`, `web/build/csp.ts`): `default-src 'none'`; scripts, styles, fonts, the manifest and
-  workers from `<origin>/aparte/` only (not the origin: other sites share it); WebAssembly may compile
+  workers from `<origin><base>` only (not the origin alone: a copy in a folder may share it); WebAssembly may compile
   (`'wasm-unsafe-eval'`) but JavaScript may not be evaluated; images and media from the app, `blob:` and `data:`
-  only; frames from `<origin>/aparte/sandbox/` only; no `object`, `base` or form target.
+  only; frames from `<origin><base>sandbox/` only; no `object`, `base` or form target.
 - **Trusted Types.** `require-trusted-types-for 'script'` with two policies and no default one: `aparte`
   (`web/src/security/tt.ts`) vouches only for `<base>assets/<chunk>.js` and `<base>sw.js`, and `dompurify` is the
   sanitiser's. An engine that implements Trusted Types refuses any string at an HTML or script URL sink (Chromium
@@ -185,8 +185,8 @@ platform (a storage inspector, a page of the origin, the plaintext canary of the
 it does not give, stated in the settings:
 
 - **Anyone who uses this browser** opens the vault.
-- **Another site of the shared origin** can use the key, without ever exporting it, to unwrap the master key and read
-  everything (`web/e2e/shared-origin.spec.ts` checks this in the open).
+- **Another site of the same origin**, where the copy shares one, can use the key, without ever exporting it, to unwrap
+  the master key and read everything (`web/e2e/shared-origin.spec.ts` checks this in the open).
 - **A full copy of the browser profile** opens it: the browser keeps the key's material in its own files to rebuild
   the object.
 - **Sync, the backup and joining from another device** need keyslots, which a device vault does not have: the sync
@@ -229,11 +229,13 @@ a database of another site that survive, a wrong confirmation word).
 
 ## Shared origin
 
-`https://maxgfr.github.io/aparte/` shares its origin with every other GitHub Pages site of the same account. A page of
-another site (or a script injected into one) is same-origin with Aparté: it can read and write the same IndexedDB,
-CacheStorage and localStorage, see the service worker registrations, post to the same BroadcastChannels, and script
-any window of the origin it holds a reference to. `web/e2e/shared-origin.spec.ts` plays such a page at `/evil/` on
-every engine and checks each defence below.
+The deployed app, `https://aparte.maxgfr.fr/`, has an origin of its own: no other site is on it, and nothing in this
+section applies to it. It applies to a copy served from a folder of an address with other sites, as the app's first
+address was: `https://maxgfr.github.io/aparte/` shares its origin with every other GitHub Pages site of the same
+account. The defences stay in every build. On a shared origin, a page of another site (or a script injected into one)
+is same-origin with Aparté: it can read and write the same IndexedDB, CacheStorage and localStorage, see the service
+worker registrations, post to the same BroadcastChannels, and script any window of the origin it holds a reference to.
+`web/e2e/shared-origin.spec.ts` plays such a page at `/evil/` on every engine and checks each defence below.
 
 What holds:
 
@@ -255,7 +257,7 @@ What holds:
 - **A planted preference does not change what the app does with data.** The pending-kit marker needs a proof only the
   open vault can make; choosing the browser's speech service for dictation (which sends the audio to the browser
   maker) asks again in each page before the microphone uses it (`web/src/app/consent.ts`).
-- **No passkey to trigger.** The shared-origin build never calls WebAuthn.
+- **No passkey to trigger.** The app never calls WebAuthn.
 - **OAuth.** The sign-in popup is opened with `noopener`; the callback page relays the code on a BroadcastChannel named
   after a 256-bit random `state`, which another page cannot guess, and the PKCE verifier stays in the app's memory.
 
@@ -277,18 +279,37 @@ What does not hold, and cannot on a shared origin:
   its key, and put the original key back; the planted key is then not detected ([FORMAT
   §16](../spec/FORMAT.md#16-share-inbox)). It can also POST forged shares to `<base>share`, which reach the share
   screen as if another app had shared them; nothing is sent anywhere before the user starts a chat with one.
-- **The root site.** A service worker registered by `https://maxgfr.github.io/` itself (the account's root site, which
-  can use the scope `/`) controls `/aparte/` whenever Aparté's own registration is gone. That site is part of what the
-  shared-origin build trusts.
+- **The root site.** A service worker registered by the site at the root of the origin (`https://maxgfr.github.io/`,
+  for the first address), which can use the scope `/`, controls `/aparte/` whenever Aparté's own registration is gone.
+  That site is part of what a copy on a shared origin trusts.
 - **Local Network Access.** A permission to reach a model server on the local network is granted to the whole origin.
 
 For this reason passkey (WebAuthn PRF) unlock and "stay unlocked on this device" are not offered on the shared origin
 for a vault a passphrase protects: another site of the origin could use a passkey made for it, or a key kept
 unlocked. The device slot of a vault no passphrase protects yet is that kind of key, kept on purpose so the app can
 be used at once, and documented as such above. A build with `DEDICATED_ORIGIN=1`
-marks itself as running on an origin of its own (the About screen says so); the format defines a passkey keyslot for
-such builds, but the web app does not offer passkey unlock or "stay unlocked" yet. The remedy for everything in this
-list is to run the app on an origin of its own: [docs/self-hosting.md](self-hosting.md).
+(the deployed app's is one) marks itself as running on an origin of its own (the About screen says so); the format
+defines a passkey keyslot for such builds, but the web app does not offer passkey unlock or "stay unlocked" yet. The
+remedy for everything in this list is to run the app on an origin of its own: [docs/self-hosting.md](self-hosting.md).
+
+### The first address
+
+The app was first served from `https://maxgfr.github.io/aparte/`. A browser keeps the storage of each address apart, so
+`https://aparte.maxgfr.fr/move.html` copies the app's databases and preferences from there, inside the browser and only
+when asked. No key, name or additional data of `aparte/1` depends on the address, so what was encrypted there is read
+here:
+
+- **A vault no passphrase protects** opens without a prompt, as before: the key the browser keeps for it is copied with
+  the database, and still cannot be exported.
+- **A vault a passphrase protects** opens with the same passphrase. The Secret Key is not asked again where the device
+  remembered it; otherwise it is, as before. The recovery key opens it too.
+- **Passkeys** have no part in this: the app never offered to unlock with one, so no vault depends on one.
+
+The old copy is not deleted, and stays on the shared origin. Two copies of a device that both sync are told apart
+([FORMAT §10.3](../spec/FORMAT.md#103-high-water-marks)): the second takes a new device id, and an alarm says so.
+What belongs to the address and not to the data is asked again: the browser's permissions, the installed app, the CORS
+rule of an S3 bucket or of a local model server, and the sign-in of an MCP server that uses OAuth, once its token
+can no longer be renewed. Downloaded models are fetched again.
 
 ## Documented leaks
 

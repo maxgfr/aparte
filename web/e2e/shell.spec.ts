@@ -6,7 +6,7 @@ import { REFUSAL } from '../src/security/frame.ts'
 import { accessible, expect, test } from './gates.ts'
 
 /** The path the build is served under; the CSP restricts scripts to it. */
-const BASE = process.env.VITE_BASE ?? '/aparte/'
+const BASE = process.env.VITE_BASE ?? '/'
 
 /** A policy as a map from directive name to its source list, in order. */
 function directives(policy: string): Map<string, string[]> {
@@ -226,6 +226,24 @@ test('navigations served by the service worker carry the security headers', asyn
   for (const [name, sources] of meta) expect(header.get(name), name).toEqual(sources)
   expect(header.get('script-src')).toContain(`${new URL(baseURL ?? '').origin}${BASE}`)
   test.info().annotations.push({ type: 'service-worker-headers', description: `${browserName}: verified` })
+})
+
+test('the page that copies the data of the first address comes from the network, without the headers of the app', async ({
+  page,
+  browserName,
+}) => {
+  await openHome(page)
+  await waitForController(page)
+  const response = await page.goto('./move.html')
+  await expect(page.getByRole('heading', { level: 1, name: 'Bring your data here' })).toBeVisible()
+  // Its script ran: it names the address, and found the vault this device made on the home.
+  await expect(page.locator('#new')).toHaveText(new URL(page.url()).host)
+  await expect(page.getByRole('checkbox')).toBeVisible()
+  // The app's opener policy would cut off the window of the first address, and its script policy stop the page.
+  expect(response?.headers()['cross-origin-opener-policy']).toBeUndefined()
+  expect(response?.headers()['content-security-policy']).toBeUndefined()
+  // Playwright tells a response the worker made from one the network sent in Chromium only.
+  if (browserName === 'chromium') expect(response?.fromServiceWorker()).toBe(false)
 })
 
 test('About shows the build version and the security status', async ({ page, browserName }) => {

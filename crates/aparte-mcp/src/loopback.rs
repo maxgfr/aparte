@@ -3,10 +3,11 @@
 //! - It listens on `127.0.0.1` only; any other address is refused before a socket is opened.
 //! - The `Host` header must be `127.0.0.1:<port>` or `localhost:<port>` (the port listened on): a page whose DNS name
 //!   was rebound to the loopback sends its own name and is refused with 421.
-//! - A request with an `Origin` must come from the web app (`https://maxgfr.github.io`) or a local development
-//!   server (`http://localhost[:port]`, `http://127.0.0.1[:port]`); any other origin is refused with 403 before
-//!   anything runs. A request without `Origin` (a native client) passes. Allowed origins get CORS headers, and a
-//!   preflight is answered without a token, including Chrome's Private Network Access header.
+//! - A request with an `Origin` must come from the web app (`https://aparte.maxgfr.fr`, or its first address,
+//!   `https://maxgfr.github.io`) or a local development server (`http://localhost[:port]`,
+//!   `http://127.0.0.1[:port]`); any other origin is refused with 403 before anything runs. A request without `Origin`
+//!   (a native client) passes. Allowed origins get CORS headers, and a preflight is answered without a token,
+//!   including Chrome's Private Network Access header.
 //! - Every other request needs `Authorization: Bearer <token>`, a 256-bit [`Token`] drawn from the OS CSPRNG and
 //!   typed or pasted into the client by the user; it is compared in constant time. A URL with a query is refused,
 //!   so a token never travels (or gets logged) in a URL.
@@ -28,7 +29,9 @@ use serde_json::{Value, json};
 use zeroize::Zeroizing;
 
 /// The origin of the web app.
-pub const APP_ORIGIN: &str = "https://maxgfr.github.io";
+pub const APP_ORIGIN: &str = "https://aparte.maxgfr.fr";
+/// The first origin of the web app: a copy installed from it still runs there.
+pub const FORMER_APP_ORIGIN: &str = "https://maxgfr.github.io";
 /// The environment variable that may hold a fixed token, for scripted use.
 pub const TOKEN_ENV: &str = "APARTE_MCP_TOKEN";
 /// Largest request body.
@@ -154,9 +157,10 @@ impl Token {
     }
 }
 
-/// Whether a browser origin may use the server: the web app, or a development server on the loopback (any port).
+/// Whether a browser origin may use the server: the web app, at its address or its first one, or a
+/// development server on the loopback (any port).
 pub fn origin_allowed(origin: &str) -> bool {
-    if origin == APP_ORIGIN {
+    if origin == APP_ORIGIN || origin == FORMER_APP_ORIGIN {
         return true;
     }
     ["http://localhost", "http://127.0.0.1"].iter().any(|prefix| {
@@ -645,11 +649,18 @@ mod tests {
 
     #[test]
     fn origins_are_the_app_and_local_development_servers() {
+        assert!(origin_allowed("https://aparte.maxgfr.fr"));
+        // A copy installed from the first address keeps its origin.
         assert!(origin_allowed("https://maxgfr.github.io"));
         assert!(origin_allowed("http://localhost:5173"));
         assert!(origin_allowed("http://localhost"));
         assert!(origin_allowed("http://127.0.0.1:4173"));
         for bad in [
+            "https://aparte.maxgfr.fr.evil.com",
+            "https://evil.maxgfr.fr",
+            "https://maxgfr.fr",
+            "http://aparte.maxgfr.fr",
+            "https://aparte.maxgfr.fr:8443",
             "https://maxgfr.github.io.evil.com",
             "https://evil.github.io",
             "http://maxgfr.github.io",

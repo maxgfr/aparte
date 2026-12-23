@@ -17,7 +17,7 @@ import {
 import { LOCAL_PRESETS } from '../src/core/ai/endpoints.ts'
 import { DEFAULT_BASE_URLS } from '../src/core/ai/providers.ts'
 
-const ORIGIN = 'https://maxgfr.github.io'
+const ORIGIN = 'https://aparte.maxgfr.fr'
 const OUT = new URL('../src/core/ai/catalog.json', import.meta.url)
 const OUT_ALL = new URL('../src/core/ai/catalog-all.json', import.meta.url)
 /** Gzipped bytes; the catalog is its own lazy chunk, fetched only by the screens that pick a model. */

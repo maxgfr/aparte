@@ -4,7 +4,7 @@
  * caches; the page then clears its preferences (web/src/app/prefs.ts) and starts over.
  *
  * Invariants:
- * - Only Aparté's own data goes. The origin is shared with other sites (`maxgfr.github.io`), so a database is deleted
+ * - Only Aparté's own data goes. The origin may be shared with other sites, so a database is deleted
  *   only when it is one the app opens or its name starts with `aparte-`, and a cache only when its name starts with
  *   `aparte-`; anything else on the origin is left as it is.
  * - The app precache (`aparte-precache-*`, public code checked against the service worker's digests) stays,

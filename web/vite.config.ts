@@ -8,12 +8,18 @@ import { sandboxPlugin } from './build/sandbox.ts'
 import { webslmPlugin } from './build/webslm.ts'
 import { pwaOptions } from './pwa.config.ts'
 
-/** Path the app is served under; GitHub Pages serves the repo at `/aparte/`. */
-const base = process.env.VITE_BASE ?? '/aparte/'
+/** The origin the app is published on, which serves nothing else. */
+const PUBLISHED = 'https://aparte.maxgfr.fr'
+/** Path the app is served under: the root of its own domain, or a folder such as `/aparte/`. */
+const base = process.env.VITE_BASE ?? '/'
 /** Origin baked into the Content-Security-Policy (scripts are allowed from `<origin><base>` only). */
-const origin = process.env.VITE_ORIGIN ?? 'https://maxgfr.github.io'
-/** A build for an origin of its own may offer passkey (PRF) unlock and "stay unlocked on this device". */
-const dedicatedOrigin = process.env.DEDICATED_ORIGIN === '1'
+const origin = process.env.VITE_ORIGIN ?? PUBLISHED
+/**
+ * A build for an origin of its own may offer passkey (PRF) unlock and "stay unlocked on this device": the published
+ * app's is one, any other build says so with DEDICATED_ORIGIN=1.
+ */
+const dedicatedOrigin =
+  process.env.DEDICATED_ORIGIN === undefined ? origin === PUBLISHED : process.env.DEDICATED_ORIGIN === '1'
 
 /** Runs a git command; null where git or the answer is unavailable (a source tarball, a shallow clone). */
 function git(args: string): string | null {

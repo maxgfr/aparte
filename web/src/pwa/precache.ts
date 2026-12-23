@@ -2,7 +2,8 @@
  * The service worker's integrity-checked precache, as pure functions over a cache and a fetch it is handed (so it
  * is tested in Bun, without a worker).
  *
- * Why: CacheStorage is per origin, and `maxgfr.github.io` hosts several apps. Any of them (or a script injected
+ * Why: CacheStorage is per origin, and a copy served from a folder may share its origin with other apps
+ * (`maxgfr.github.io`, the app's first address, hosts several). Any of them (or a script injected
  * into one of them) can open Aparté's precache by name and overwrite `index.html` or a script chunk, and the
  * worker would then serve that code as Aparté, under Aparté's headers, forever. So nothing read from the cache is
  * trusted: every response is checked against the SRI digest the build stamped into the worker itself

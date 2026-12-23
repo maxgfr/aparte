@@ -18,7 +18,7 @@
 # tooling error. Needs curl, jq and openssl; gh for the attestation; git and bun for --rebuild.
 set -euo pipefail
 
-site="https://maxgfr.github.io/aparte/"
+site="https://aparte.maxgfr.fr/"
 repo="maxgfr/aparte"
 attest=1
 rebuild=""
