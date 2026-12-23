@@ -15,6 +15,7 @@
  * - While a stream runs, the controller holds the vault lock (`holdLock`) and the PWA reload (`holdReload`), both
  *   with the reason `chat-stream`, one hold per stream. Both are released once the message is committed and the
  *   workspace has flushed (or failed to), never before.
+ * - A user message is stored on this device before it is sent to the provider, and before `send` or `edit` resolves.
  * - Nothing is written for a turn that cannot start (no model, no key, an unknown provider): `send` rejects first.
  * - A turn is an agent loop of at most `stepBudget(effort)` model calls. An answer that ends with tool calls
  *   (`stop: 'tool-calls'`) is committed, its calls are approved (contracts/tools.ts) and run, their results are
@@ -134,11 +135,12 @@ export interface StreamState {
   /** Model calls of this turn so far, this one included (1 for a turn without tools). */
   readonly step: number
   /**
-   * `model` while the model answers (`messageId` streams); `tools` while the calls of the committed answer `parentId`
+   * `saving` while the question is being stored on this device, before the provider is asked (a queued question too,
+   * once its turn comes); `model` while the model answers (`messageId` streams); `tools` while the calls of the committed answer `parentId`
    * are approved and run (`messageId` is the id the next answer will take).
    */
-  readonly phase: 'model' | 'tools'
-  /** The calls of the current tool round, in the order the model made them; empty in the `model` phase. */
+  readonly phase: 'saving' | 'model' | 'tools'
+  /** The calls of the current tool round, in the order the model made them; empty in the other phases. */
   readonly tools: readonly ToolCallState[]
 }
 

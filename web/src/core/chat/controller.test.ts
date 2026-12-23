@@ -28,6 +28,7 @@ import * as bytesImpl from '../crypto/bytes.ts'
 import * as keysImpl from '../crypto/keys.ts'
 import * as rngImpl from '../crypto/rng.ts'
 import * as storeImpl from '../store/localStore.ts'
+import { eventually, FlushGate, reopen } from '../workspace/testkit.ts'
 import * as workspaceImpl from '../workspace/workspace.ts'
 import * as controllerImpl from './controller.ts'
 
@@ -154,29 +155,6 @@ class Holds {
   }
 }
 
-/** Holds the workspace's saves while `held` is set: a run then stays between its commit and its end. */
-class FlushGate {
-  private gate: PromiseWithResolvers<void> | null = null
-  hold(): void {
-    this.gate = Promise.withResolvers<void>()
-  }
-  open(): void {
-    this.gate?.resolve()
-    this.gate = null
-  }
-  wrap(ws: Workspace): Workspace {
-    return new Proxy(ws, {
-      get: (target, key, receiver) => {
-        if (key !== 'flush') return Reflect.get(target, key, receiver)
-        return async () => {
-          await this.gate?.promise
-          return target.flush()
-        }
-      },
-    })
-  }
-}
-
 /** Resolves at the next answer committed in `conv`. */
 const nextCommit = (chat: ChatController, conv: Id) =>
   new Promise<void>((resolve) => {
@@ -219,7 +197,7 @@ async function setup(options: { key?: string | null; flushes?: FlushGate } = {})
   }
   const chat: ChatController = CC.createChatController(deps)
   const conv = ws.conversations.create({ model: MODEL, system: 'Be brief.' })
-  return { ws, adapter, lock, reload, blobs, chat, conv, store }
+  return { ws, adapter, lock, reload, blobs, chat, conv, store, clock }
 }
 
 const text = (t: string): Extract<Part, { type: 'text' }> => ({ type: 'text', text: t })
@@ -321,6 +299,77 @@ describe('a turn', () => {
       },
       { role: 'user', parts: [text('And 1013?')] },
     ])
+  })
+})
+
+describe('a question is stored before it is sent', () => {
+  test('nothing is asked and send does not resolve until the message is on the device', async () => {
+    const flushes = new FlushGate()
+    const { adapter, chat, conv, store, clock } = await setup({ flushes })
+    adapter.scripts.push(answer('It scatters.'))
+    flushes.hold()
+    let resolved = false
+    const sending = chat.send(conv, [text('Why is the sky blue?')]).then((turn) => {
+      resolved = true
+      return turn
+    })
+    await eventually(() => chat.stream(conv) !== null)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(chat.stream(conv)?.phase).toBe('saving')
+    expect(adapter.requests).toEqual([])
+    expect(resolved).toBe(false)
+
+    flushes.open()
+    const turn = await sending
+    expect(chat.stream(conv)?.phase).toBe('model')
+    // The page closes now, in the middle of the answer: what the device holds has the question and its title.
+    const after = await reopen(store, clock)
+    expect(after.conversations.get(conv)).toMatchObject({ title: 'Why is the sky blue?', leaf: turn.userMessageId })
+    expect((await after.thread(conv)).path().map((m) => m.parts)).toEqual([[text('Why is the sky blue?')]])
+
+    await adapter.paused()
+    adapter.release()
+    expect(((await turn.done) as Message).status).toBe('done')
+  })
+
+  test('an edited question too', async () => {
+    const flushes = new FlushGate()
+    const { adapter, chat, conv } = await setup({ flushes })
+    const first = await chat.send(conv, [text('Q')])
+    await first.done
+    flushes.hold()
+    const editing = chat.edit(conv, first.userMessageId as Id, [text('Q, edited')])
+    await eventually(() => chat.stream(conv) !== null)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(chat.stream(conv)?.phase).toBe('saving')
+    expect(adapter.requests).toHaveLength(1)
+    flushes.open()
+    expect(((await (await editing).done) as Message).status).toBe('done')
+    expect(adapter.requests).toHaveLength(2)
+  })
+
+  test('stopped while it is being stored, it is kept and never sent', async () => {
+    const flushes = new FlushGate()
+    const { ws, adapter, chat, conv } = await setup({ flushes })
+    flushes.hold()
+    const sending = chat.send(conv, [text('Never mind')])
+    await eventually(() => chat.stream(conv) !== null)
+    chat.stop(conv)
+    flushes.open()
+    const turn = await sending
+    expect(((await turn.done) as Message).status).toBe('stopped')
+    expect(adapter.requests).toEqual([])
+    expect((await ws.thread(conv)).get(turn.userMessageId as Id)?.parts).toEqual([text('Never mind')])
+  })
+
+  test('a save that fails does not keep it from being answered', async () => {
+    const flushes = new FlushGate()
+    const { chat, conv } = await setup({ flushes })
+    flushes.hold()
+    const sending = chat.send(conv, [text('Hello')])
+    await eventually(() => chat.stream(conv) !== null)
+    flushes.fail()
+    expect(((await (await sending).done) as Message).status).toBe('done')
   })
 })
 
@@ -429,10 +478,13 @@ describe('queue, regenerate and edit', () => {
 
   test('a message sent while the committed answer is saving starts once it is saved, never queued unseen', async () => {
     const flushes = new FlushGate()
-    const { ws, chat, conv } = await setup({ flushes })
+    const { ws, adapter, chat, conv } = await setup({ flushes })
+    adapter.scripts.push(answer('First answer'))
+    const first = await chat.send(conv, [text('First')])
+    await adapter.paused()
     flushes.hold()
     const committed = nextCommit(chat, conv)
-    const first = await chat.send(conv, [text('First')])
+    adapter.release()
     await committed
     // The answer is in the thread and no stream shows: the conversation looks idle while the run waits for the save.
     expect(chat.stream(conv)).toBeNull()
@@ -448,10 +500,13 @@ describe('queue, regenerate and edit', () => {
 
   test('regenerate and edit while the committed answer is saving wait for it instead of refusing', async () => {
     const flushes = new FlushGate()
-    const { chat, conv } = await setup({ flushes })
+    const { adapter, chat, conv } = await setup({ flushes })
+    adapter.scripts.push(answer('First answer'))
+    const first = await chat.send(conv, [text('Q')])
+    await adapter.paused()
     flushes.hold()
     let committed = nextCommit(chat, conv)
-    const first = await chat.send(conv, [text('Q')])
+    adapter.release()
     await committed
     const regenerating = chat.regenerate(conv, first.userMessageId as Id)
     flushes.open()

@@ -115,6 +115,33 @@ export function msg(
   return { id, parent, role, parts: [{ type: 'text', text }], model: null, status: 'done', ...extra }
 }
 
+/** Holds the flushes of a workspace between `hold` and `open` (or `fail`): a turn then waits for its save. */
+export class FlushGate {
+  private gate: PromiseWithResolvers<void> | null = null
+  hold(): void {
+    this.gate = Promise.withResolvers<void>()
+  }
+  open(): void {
+    this.gate?.resolve()
+    this.gate = null
+  }
+  fail(): void {
+    this.gate?.reject(new Error('Not saved on this device'))
+    this.gate = null
+  }
+  wrap(ws: Workspace): Workspace {
+    return new Proxy(ws, {
+      get: (target, key, receiver) => {
+        if (key !== 'flush') return Reflect.get(target, key, receiver)
+        return async () => {
+          await this.gate?.promise
+          return target.flush()
+        }
+      },
+    })
+  }
+}
+
 /** Polls `check` until it holds (or fails after `ms`). */
 export async function eventually(check: () => boolean | Promise<boolean>, ms = 3000): Promise<void> {
   const until = Date.now() + ms

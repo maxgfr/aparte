@@ -5,6 +5,10 @@
  * Invariants:
  * - An answer exists only in memory while it streams. It is committed once, when the stream finishes, is stopped,
  *   fails or is refused; a refusal is committed with no parts. Nothing is written while it streams.
+ * - A question is stored on this device before it is sent: a turn that commits a user message waits for the workspace to
+ *   flush (phase `saving`) before the provider is asked, and `send` and `edit` resolve only then. The composer drops
+ *   its draft when `send` resolves, so a page closed at any moment leaves the draft or the message. A save that fails
+ *   does not keep the question back: the persistence status reports it.
  * - Each turn owns one `chat-stream` hold of the vault lock and one of the PWA reload, taken before anything is written
  *   (a turn that cannot take them is refused with nothing written) and released only after its answer is committed
  *   and the workspace has flushed, or once the turn is cancelled. A queued turn takes its holds when it is queued, so a
@@ -116,7 +120,7 @@ interface Run {
   readonly prepared: Prepared
   /** Model calls made so far in this turn. */
   step: number
-  phase: 'model' | 'tools'
+  phase: StreamState['phase']
   calls: CallRun[]
   /** The conversation's tools as the current step declared them. */
   resolved: ResolvedTools
@@ -130,6 +134,8 @@ interface Run {
   snapshot: StreamState | null
   /** Set by `stop` and `dispose`: queued turns are cancelled instead of started. */
   cancelled: boolean
+  /** Resolves once the question is stored, or could not be: the provider is asked only then. Never rejects. */
+  stored: Promise<void>
   /** Resolves once the run is over and its successor, if any, has started. */
   finished: Promise<void>
 }
@@ -544,7 +550,22 @@ export function createChatController(deps: ChatDeps): ChatController {
     })
   }
 
-  /** Starts streaming an answer to `parentId`; the run takes over `release` and `queue`. */
+  /** Waits until the question of `run` is on this device, then lets the answer stream. */
+  async function store(run: Run): Promise<void> {
+    try {
+      await ws.flush()
+    } catch {
+      // A failed save is reported by the workspace's persistence status; the question is asked all the same.
+    }
+    run.phase = 'model'
+    run.startedAt = deps.clock.now()
+    changed(run)
+  }
+
+  /**
+   * Starts a turn that answers `parentId`; the run takes over `release` and `queue`. `phase` is `saving` when the
+   * turn has just committed that message, `model` when it was there already.
+   */
   function start(
     thread: Thread,
     conversationId: Id,
@@ -553,6 +574,7 @@ export function createChatController(deps: ChatDeps): ChatController {
     release: () => void,
     settle: Settle<Message | null>,
     queue: Pending[],
+    phase: 'saving' | 'model' = 'saving',
   ): Run {
     const conversation = conversationOf(conversationId)
     const effort = pickEffort(
@@ -570,7 +592,7 @@ export function createChatController(deps: ChatDeps): ChatController {
       leafAtStart: conversation.leaf,
       prepared,
       step: 1,
-      phase: 'model',
+      phase,
       calls: [],
       resolved: NO_TOOLS,
       abort: new AbortController(),
@@ -581,10 +603,12 @@ export function createChatController(deps: ChatDeps): ChatController {
       usage: undefined,
       snapshot: null,
       cancelled: false,
+      stored: Promise.resolve(),
       finished: Promise.resolve(),
     }
     run.snapshot = snapshotOf(run)
     runs.set(conversationId, run)
+    if (phase === 'saving') run.stored = store(run)
     run.finished = execute(run, thread)
     notify('stream', conversationId)
     return run
@@ -754,6 +778,7 @@ export function createChatController(deps: ChatDeps): ChatController {
   async function execute(run: Run, thread: Thread): Promise<void> {
     let committed: Message | null = null
     let failure: unknown = null
+    await run.stored
     try {
       for (;;) {
         const outcome = await consume(run, thread)
@@ -876,7 +901,7 @@ export function createChatController(deps: ChatDeps): ChatController {
         release()
         throw error
       }
-      start(thread, conversationId, id, prepared, release, settle, [])
+      await start(thread, conversationId, id, prepared, release, settle, []).stored
       return { userMessageId: id, done: promise }
     },
 
@@ -900,7 +925,7 @@ export function createChatController(deps: ChatDeps): ChatController {
       busy(conversationId)
       const release = takeHolds()
       const { promise, settle } = settled<Message | null>()
-      start(thread, conversationId, parentId, prepared, release, settle, [])
+      start(thread, conversationId, parentId, prepared, release, settle, [], 'model')
       return { userMessageId: null, done: promise } satisfies Turn
     },
 
@@ -926,7 +951,7 @@ export function createChatController(deps: ChatDeps): ChatController {
         throw error
       }
       const { promise, settle } = settled<Message | null>()
-      start(thread, conversationId, id, prepared, release, settle, [])
+      await start(thread, conversationId, id, prepared, release, settle, []).stored
       return { userMessageId: id, done: promise }
     },
 

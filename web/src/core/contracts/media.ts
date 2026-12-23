@@ -150,12 +150,12 @@ export interface ImageTurnDeps {
 
 export interface ImageTurns {
   /**
-   * Commits the prompt as a user message (a child of the leaf), generates one image with `model`, stores it and
-   * commits it as the assistant's answer (status `done`, an `image` part), or the failure (status `error`). Rejects,
+   * Commits the prompt as a user message (a child of the leaf), stores it on this device and calls `onStored`, then
+   * generates one image with `model`, stores it and commits it as the assistant's answer (status `done`, an `image` part), or the failure (status `error`). Rejects,
    * having written nothing, with InvalidInputError for an empty prompt or an unknown conversation, and
    * InvalidStateError while the vault is locking or another image turn runs in that conversation.
    */
-  run(conversationId: Id, prompt: string, model: ModelRef): Promise<void>
+  run(conversationId: Id, prompt: string, model: ModelRef, onStored?: () => void): Promise<void>
   /** Cancels the running turn of the conversation (its answer is committed as `stopped`, with no part). */
   stop(conversationId: Id): void
   state(conversationId: Id): ImageTurnState | null

@@ -8,7 +8,7 @@ import { InvalidInputError, InvalidStateError } from '../contracts/crypto.ts'
 import { type GeneratedImage, type ImageTurnDeps, MediaError } from '../contracts/media.ts'
 import type { BlobPort, ModelRef } from '../contracts/workspace.ts'
 import { cryptoRng } from '../crypto/rng.ts'
-import { eventually, setup } from '../workspace/testkit.ts'
+import { eventually, FlushGate, setup } from '../workspace/testkit.ts'
 import { createImageTurns } from './imageTurn.ts'
 
 const MODEL: ModelRef = { provider: 'pg', id: 'gemini-2.5-flash-image' }
@@ -112,6 +112,27 @@ describe('image turns', () => {
     const stored = h.blobs.stored.get((part as { blob: string }).blob)
     expect([...(stored ?? [])]).toEqual([...PNG, 0xff])
     expect(seen.filter((id) => id === conv).length).toBeGreaterThanOrEqual(2)
+  })
+
+  test('no image is asked for until the prompt is on the device, which the caller is told', async () => {
+    const h = await harness()
+    const flushes = new FlushGate()
+    const turns = createImageTurns({ ...h.deps, workspace: flushes.wrap(h.ws) })
+    const conv = h.ws.conversations.create({ model: MODEL })
+    flushes.hold()
+    let stored = false
+    const done = turns.run(conv, 'A lighthouse', MODEL, () => {
+      stored = true
+    })
+    await eventually(() => turns.state(conv) !== null)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(h.prompts).toEqual([])
+    expect(stored).toBe(false)
+    flushes.open()
+    await eventually(() => h.prompts.length === 1)
+    expect(stored).toBe(true)
+    h.release()
+    await done
   })
 
   test('a provider failure is committed as an error answer with its code', async () => {

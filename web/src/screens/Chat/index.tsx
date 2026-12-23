@@ -360,17 +360,22 @@ function ChatView({ id }: { id: Id | null }) {
     if (session === null || imageModel === null) return false
     const at = await conversationFor()
     if (at === null) return false
-    const run = session.images.run(at.target, prompt, imageModel)
-    // The turn has committed the prompt by the time it shows as running: the new chat can open.
-    run.then(
-      () => undefined,
-      (error: unknown) => {
-        if (at.created && session.workspace.conversations.get(at.target)?.startedAt === undefined)
-          session.workspace.conversations.trash(at.target)
-        if (error instanceof InvalidStateError && /lock/i.test(error.message)) toast(t('chat.sendFailedLocking'))
-        else toast(t('media.imageFailed'))
-      },
-    )
+    // The prompt leaves the field, and the new chat opens, once it is stored; a turn that cannot start leaves it there.
+    const stored = await new Promise<boolean>((resolve) => {
+      session.images
+        .run(at.target, prompt, imageModel, () => resolve(true))
+        .then(
+          () => resolve(true),
+          (error: unknown) => {
+            if (at.created && session.workspace.conversations.get(at.target)?.startedAt === undefined)
+              session.workspace.conversations.trash(at.target)
+            if (error instanceof InvalidStateError && /lock/i.test(error.message)) toast(t('chat.sendFailedLocking'))
+            else toast(t('media.imageFailed'))
+            resolve(false)
+          },
+        )
+    })
+    if (!stored) return false
     if (at.created) navigate(chatPath(at.target), { replace: true })
     follow()
     return true
@@ -805,7 +810,7 @@ function ChatView({ id }: { id: Id | null }) {
               />
             </>
           }
-          streaming={rawStream !== null}
+          streaming={rawStream !== null && rawStream.phase !== 'saving'}
           queued={rawStream?.queued ?? 0}
           onSend={onSend}
           onStop={() => {

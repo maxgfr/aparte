@@ -8,7 +8,7 @@ import type { Capabilities, ChatAdapter, ChatEvent, ChatRequest, ModelDescriptor
 import { InvalidInputError, InvalidStateError } from '../contracts/crypto.ts'
 import type { BlobPort, ModelRef, Part } from '../contracts/workspace.ts'
 import { cryptoRng } from '../crypto/rng.ts'
-import { eventually, setup } from '../workspace/testkit.ts'
+import { eventually, FlushGate, setup } from '../workspace/testkit.ts'
 import { type BeamDeps, createBeamEngine, fusionPrompt, MAX_BEAM } from './beam.ts'
 
 const CAPS: Capabilities = {
@@ -170,6 +170,26 @@ describe('Beam', () => {
     }
     await eventually(() => released.length === 2)
     expect(holds).toEqual(['lock:chat-beam', 'reload:chat-beam'])
+  })
+
+  test('no model is asked, and start does not resolve, until the question is on the device', async () => {
+    const adapter = new ByModelAdapter({})
+    const { ws, deps, conversation } = await context(adapter)
+    const flushes = new FlushGate()
+    const engine = createBeamEngine({ ...deps, workspace: flushes.wrap(ws) })
+    flushes.hold()
+    let resolved = false
+    const starting = engine.start(conversation, text('Hello'), [A, B]).then(() => {
+      resolved = true
+    })
+    await eventually(() => engine.running())
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(adapter.requests).toEqual([])
+    expect(resolved).toBe(false)
+    flushes.open()
+    await starting
+    await eventually(() => !engine.running())
+    expect(adapter.requests).toHaveLength(2)
   })
 
   test('a merge is a sibling with its text only, requested with the answers appended to the last user turn', async () => {

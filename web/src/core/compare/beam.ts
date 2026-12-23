@@ -16,7 +16,7 @@
  * - Like the controller, an answer exists only in memory while it streams and is committed once; the beam holds the
  *   vault lock and the PWA reload (`chat-beam`) from its first write until every answer is committed and flushed.
  * - The user message is committed as the controller commits one: a child of the leaf, the first message naming the
- *   chat and freezing its tool snapshot.
+ *   chat and freezing its tool snapshot, stored on this device before any model is asked and before `start` resolves.
  * - Decrypted content kept here (the streams) is dropped by `dispose`, which runs on lock.
  */
 
@@ -578,9 +578,14 @@ export function createBeamEngine(deps: BeamDeps): BeamEngine {
     }
   }
 
-  /** Starts streaming `streams` for `beam`; the holds are released once all are committed and flushed. */
-  function launch(beam: Beam, thread: Thread, streams: Stream[], release: () => void): void {
-    for (const s of streams) s.done = run(beam, thread, s, null)
+  /**
+   * Streams `streams` for `beam` once the question is stored on this device; resolves then. The holds are released once
+   * all are committed and flushed.
+   */
+  async function launch(beam: Beam, thread: Thread, streams: Stream[], release: () => void): Promise<void> {
+    // A failed save is reported by the workspace's persistence status; the question is asked all the same.
+    const stored = ws.flush().catch(() => undefined)
+    for (const s of streams) s.done = stored.then(() => run(beam, thread, s, null))
     changed(beam)
     void Promise.all(streams.map((s) => s.done)).then(async () => {
       try {
@@ -591,6 +596,7 @@ export function createBeamEngine(deps: BeamDeps): BeamEngine {
         release()
       }
     })
+    await stored
   }
 
   function busy(conversationId: Id): void {
@@ -646,7 +652,7 @@ export function createBeamEngine(deps: BeamDeps): BeamEngine {
       snapshot: null,
     }
     beams.set(conversationId, beam)
-    launch(beam, thread, streams, release)
+    await launch(beam, thread, streams, release)
     return beam.snapshot as BeamState
   }
 

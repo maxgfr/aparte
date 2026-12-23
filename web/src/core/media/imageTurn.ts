@@ -1,6 +1,6 @@
 /*
  * An image turn of a conversation (ImageTurns in web/src/core/contracts/media.ts): the user's prompt is committed as a
- * user message, one image is asked of the provider's image model, prepared like a photo, stored as an encrypted blob
+ * user message and stored on this device, then one image is asked of the provider's image model, prepared like a photo, stored as an encrypted blob
  * and committed as the assistant's answer. The turn holds the vault lock and the PWA reload while it runs, as a
  * stream does, so neither an auto-lock nor an update cuts it; its answer is committed exactly once, as `done`,
  * `error` or `stopped`.
@@ -93,9 +93,21 @@ export function createImageTurns(deps: ImageTurnDeps): ImageTurns {
     }
   }
 
-  async function execute(run: Run, thread: Thread, prompt: string, release: () => void): Promise<void> {
+  async function execute(
+    run: Run,
+    thread: Thread,
+    prompt: string,
+    release: () => void,
+    onStored: () => void,
+  ): Promise<void> {
     const { state } = run
     try {
+      try {
+        await ws.flush()
+      } catch {
+        // A failed save shows in the workspace's persistence status; the image is asked for all the same.
+      }
+      onStored()
       const message = await answer(run, state.model, prompt)
       const committed: NewMessage = { id: state.messageId, parent: state.parentId, ...message }
       ws.batch(() => {
@@ -115,7 +127,7 @@ export function createImageTurns(deps: ImageTurnDeps): ImageTurns {
   }
 
   return {
-    async run(conversationId, prompt, model) {
+    async run(conversationId, prompt, model, onStored = () => undefined) {
       const text = prompt.trim()
       if (text === '') throw new InvalidInputError('An image needs a prompt')
       const conversation = ws.conversations.get(conversationId)
@@ -154,7 +166,7 @@ export function createImageTurns(deps: ImageTurnDeps): ImageTurns {
         run = { state, abort: new AbortController(), done }
         runs.set(conversationId, run)
         notify(conversationId)
-        void execute(run, thread, text, release).finally(finish)
+        void execute(run, thread, text, release, onStored).finally(finish)
       } catch (error) {
         release()
         throw error
