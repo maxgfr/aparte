@@ -10,10 +10,14 @@ import { createDrafts, draftOf, EMPTY_DRAFT, joinText, NEW_CHAT } from './drafts
 const PHOTO = { type: 'image', blob: 'b'.repeat(26), mediaType: 'image/jpeg', width: 4, height: 3 } as const
 const draft = (text: string) => ({ text, photos: [] })
 
-function drafts(store: Pick<LocalStore, 'get' | 'put' | 'delete'>) {
+let pages = 0
+
+/** The drafts of one page over the device store. */
+function drafts(store: Pick<LocalStore, 'get' | 'put' | 'delete' | 'list'>) {
   const holds = { taken: 0, released: 0 }
   const made = createDrafts({
     store,
+    page: `page${++pages}`,
     holdLock: () => {
       holds.taken++
       return () => holds.released++
@@ -26,7 +30,8 @@ function drafts(store: Pick<LocalStore, 'get' | 'put' | 'delete'>) {
 function watched(store: LocalStore) {
   const writes: string[] = []
   const state = { refuse: false }
-  const port: Pick<LocalStore, 'get' | 'put' | 'delete'> = {
+  const port: Pick<LocalStore, 'get' | 'put' | 'delete' | 'list'> = {
+    list: (purpose) => store.list(purpose),
     get: (purpose, id) => store.get(purpose, id),
     put: async (purpose, id, value) => {
       if (state.refuse) throw new Error('refused')
@@ -78,6 +83,50 @@ describe('drafts', () => {
     here.save(NEW_CHAT, EMPTY_DRAFT)
     await here.flush()
     expect(await here.load(NEW_CHAT)).toEqual(draft('Typed over there'))
+  })
+
+  test('two tabs writing in the same chat keep both drafts', async () => {
+    const { store } = await openStore(dbName())
+    const here = drafts(store).made
+    const there = drafts(store).made
+    expect(await here.load(NEW_CHAT)).toEqual(EMPTY_DRAFT)
+    expect(await there.load(NEW_CHAT)).toEqual(EMPTY_DRAFT)
+    // Both type, one after the other and again.
+    for (const step of ['', ' again']) {
+      here.save(NEW_CHAT, { text: `From here${step}`, photos: [PHOTO] })
+      await here.flush()
+      there.save(NEW_CHAT, draft(`From there${step}`))
+      await there.flush()
+    }
+    const next = drafts(store).made
+    const both = { text: 'From here again\n\nFrom there again', photos: [PHOTO] }
+    expect(await next.load(NEW_CHAT)).toEqual(both)
+    expect(await next.load('another')).toEqual(EMPTY_DRAFT)
+
+    // Edited there, they are one draft again; emptied, none is left.
+    next.save(NEW_CHAT, { ...both, text: `${both.text}, then edited` })
+    await next.flush()
+    expect(await store.list('draft')).toHaveLength(1)
+    next.save(NEW_CHAT, EMPTY_DRAFT)
+    await next.flush()
+    expect(await store.list('draft')).toEqual([])
+  })
+
+  test('a tab that goes on from the draft it opened leaves alone what the other one writes since', async () => {
+    const { store } = await openStore(dbName())
+    const here = drafts(store).made
+    here.save('c1', draft('Hello'))
+    await here.flush()
+    const there = drafts(store).made
+    expect(await there.load('c1')).toEqual(draft('Hello'))
+    here.save('c1', draft('Hello from here'))
+    await here.flush()
+    there.save('c1', draft('Hello from there'))
+    await there.flush()
+    expect((await drafts(store).made.load('c1')).text).toBe('Hello from here\n\nHello from there')
+    here.forget('c1')
+    await here.flush()
+    expect(await store.list('draft')).toEqual([])
   })
 
   test('a message given back goes before what was typed since, or to the field that shows', async () => {

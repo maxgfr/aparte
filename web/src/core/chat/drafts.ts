@@ -7,8 +7,9 @@
  * - Reads and writes run one after the other, in the order they were asked for; of the saves of one chat still waiting,
  *   only the latest is written.
  * - The vault lock is held while anything is waiting, so a lock comes after the last word typed.
- * - An empty draft removes the record only when it is still the one this page read or wrote: what another tab keeps for
- *   the same chat stays.
+ * - A page writes over a record, or removes it, only when it is still the one this page read or wrote. What another tab
+ *   has written for the same chat since stays: this page then keeps its draft in a record of its own, and the next
+ *   `load` brings the drafts back one after the other.
  * - A draft the device refused to write (no room left) stays in memory: it is what `load` answers, and it is at risk,
  *   until one of its writes succeeds.
  * - A photo is kept as its message part: its bytes are in the encrypted blob store already.
@@ -82,7 +83,9 @@ function parse(json: string): Draft {
 }
 
 export function createDrafts(deps: {
-  readonly store: Pick<LocalStore, 'get' | 'put' | 'delete'>
+  readonly store: Pick<LocalStore, 'get' | 'put' | 'delete' | 'list'>
+  /** An id of this page alone, for the drafts it keeps next to another page's. */
+  readonly page: string
   /** The vault's `holdLock`; refused (it throws) once the vault is locking. */
   readonly holdLock: (reason: string) => () => void
 }): Drafts {
@@ -90,8 +93,12 @@ export function createDrafts(deps: {
   const recordId = (chat: string) => `chat:${chat}`
   /** Saves waiting for their turn, by chat. */
   const waiting = new Map<string, Draft>()
-  /** What this page last read or wrote of each chat, as stored. */
-  const known = new Map<string, string>()
+  /** The records of each chat this page last read or wrote, by id, as stored then. */
+  const known = new Map<string, Map<string, string>>()
+  /** What those records say together. */
+  const current = new Map<string, string>()
+  /** The record this page writes for a chat, once it has written one. */
+  const own = new Map<string, string>()
   /** The drafts the device refused, by chat: they are nowhere else. */
   const refused = new Map<string, Draft>()
   const watchers = new Set<() => void>()
@@ -128,33 +135,67 @@ export function createDrafts(deps: {
     return done
   }
 
-  async function readStored(chat: string): Promise<string | null> {
-    const bytes = await store.get('draft', recordId(chat))
+  async function readStored(id: string): Promise<string | null> {
+    const bytes = await store.get('draft', id)
     return bytes === null ? null : fromUtf8(bytes)
   }
+
+  /** The records of the chat: the first one, then those of the pages that found it taken. */
+  async function recordsOf(chat: string): Promise<string[]> {
+    const first = recordId(chat)
+    // A device record that cannot be read stops the listing: the draft of the chat may still be readable.
+    const ids = await store.list('draft').catch(() => [first])
+    return ids.filter((id) => id === first || id.startsWith(`${first}:`))
+  }
+
+  /** Removes the records this page knows of the chat, except `kept`, unless another page changed them since. */
+  async function dropKnown(chat: string, kept?: string): Promise<void> {
+    const records = known.get(chat)
+    for (const [id, json] of records ?? []) {
+      if (id === kept) continue
+      if ((await readStored(id)) === json) await store.delete('draft', id)
+      records?.delete(id)
+    }
+  }
+
+  const serialize = (draft: Draft) => JSON.stringify({ text: draft.text, photos: draft.photos })
 
   async function read(chat: string): Promise<Draft> {
     const held = refused.get(chat)
     if (held !== undefined) return held
-    const json = await readStored(chat)
-    if (json === null) {
-      known.delete(chat)
-      return EMPTY_DRAFT
+    const records = new Map<string, string>()
+    for (const id of await recordsOf(chat)) {
+      const json = await readStored(id)
+      if (json !== null) records.set(id, json)
     }
-    known.set(chat, json)
-    return parse(json)
+    known.set(chat, records)
+    const found = [...new Set(records.values())].map(parse)
+    const draft: Draft = {
+      text: found.reduce((text, d) => joinText(text, d.text), ''),
+      photos: found.flatMap((d) => d.photos),
+    }
+    current.set(chat, serialize(draft))
+    return isEmpty(draft) ? EMPTY_DRAFT : draft
   }
 
   async function write(chat: string, draft: Draft): Promise<void> {
     try {
+      const json = serialize(draft)
       if (isEmpty(draft)) {
-        const json = await readStored(chat)
-        if (json !== null && json === known.get(chat)) await store.delete('draft', recordId(chat))
-        known.delete(chat)
-      } else {
-        const json = JSON.stringify({ text: draft.text, photos: draft.photos })
-        if (json !== known.get(chat)) await store.put('draft', recordId(chat), utf8(json))
-        known.set(chat, json)
+        await dropKnown(chat)
+        current.delete(chat)
+      } else if (json !== current.get(chat)) {
+        const records = known.get(chat) ?? new Map<string, string>()
+        known.set(chat, records)
+        let id = own.get(chat) ?? recordId(chat)
+        const stored = await readStored(id)
+        if (stored !== null && stored !== records.get(id)) id = `${recordId(chat)}:${deps.page}`
+        await store.put('draft', id, utf8(json))
+        own.set(chat, id)
+        records.set(id, json)
+        current.set(chat, json)
+        // What this page had read of the other records is in the one it just wrote.
+        await dropKnown(chat, id).catch(() => undefined)
       }
       setRefused(chat, null)
     } catch {
@@ -188,9 +229,9 @@ export function createDrafts(deps: {
     },
     forget(chat) {
       waiting.delete(chat)
-      void enqueue(() => {
+      void enqueue(async () => {
         setRefused(chat, null)
-        return store.delete('draft', recordId(chat))
+        for (const id of await recordsOf(chat)) await store.delete('draft', id)
       }).catch(() => undefined)
     },
     onGivenBack(chat, fn) {

@@ -387,7 +387,11 @@ async function openSession(vault: Vault): Promise<{
     clock,
   })
 
-  const drafts = draftsModule.createDrafts({ store, holdLock: (reason: string) => vault.holdLock(reason) })
+  const drafts = draftsModule.createDrafts({
+    store,
+    page: crypto.randomUUID(),
+    holdLock: (reason: string) => vault.holdLock(reason),
+  })
   const unsaved = new Map<string, unknown>()
 
   const urls = new Map<string, Promise<string | null>>()
