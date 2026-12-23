@@ -311,6 +311,8 @@ async fn serve_speaks_json_rpc_and_keeps_its_rules() {
     )
     .await;
     assert_eq!(r.status(), 400, "the session id is required");
+    let body: Value = r.json().await.expect("json");
+    assert_eq!(body["id"], 2, "a client waits for the answer of its own request");
     let r = post(
         &url,
         Some(&bearer),

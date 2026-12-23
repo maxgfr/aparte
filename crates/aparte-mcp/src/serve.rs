@@ -329,7 +329,14 @@ impl ToolServer {
         let is_initialize = matches!(&kind, Message::Request { method, .. } if method == "initialize");
         if !is_initialize {
             match req.header("mcp-session-id") {
-                None => return refusal(StatusCode::BAD_REQUEST, "Mcp-Session-Id is required after initialize"),
+                None => {
+                    let id = match &kind {
+                        Message::Request { id, .. } => Some(id),
+                        _ => None,
+                    };
+                    let m = "Mcp-Session-Id is required after initialize";
+                    return rpc_error(StatusCode::BAD_REQUEST, id, -32600, m);
+                }
                 Some(s) if !self.known_session(s) => {
                     return refusal(StatusCode::NOT_FOUND, "unknown or expired session; initialize again");
                 }

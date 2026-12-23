@@ -146,8 +146,8 @@ Refusals by the rules above, and failures of the bridge, have a JSON-RPC error b
 | 502 | the server could not start, exited, is unreachable, or asks for a login (`aparte mcp login <name>`) | `-32603` (`-32001` for a login) |
 | 504 | the server did not answer in time (30 s for `initialize`, 300 s otherwise) | `-32603` |
 
-502 and 504 errors, and the 400 of a bridged stdio server for a missing session id, carry the `id` of the request
-when there is one. A server that asks the bridge for authorization is reported as
+502 and 504 errors, and the 400 of `aparte mcp serve` or a bridged stdio server for a missing session id, carry the
+`id` of the request when there is one. A server that asks the bridge for authorization is reported as
 502, never as 401: a 401 always means the bridge token is wrong. Errors of the MCP methods themselves (unknown
 method, unknown tool, a failing tool) are ordinary JSON-RPC responses with status 200.
 
