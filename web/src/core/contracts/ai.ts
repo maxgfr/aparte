@@ -47,14 +47,7 @@ import type { ModelRef, Part, ProviderMeta, Role } from './workspace.ts'
  * (told apart by `ProviderConfig.preset`). `webllm` and `chrome-ai` run in the browser (web/src/core/contracts/local.ts).
  */
 export type ProviderKind =
-  | 'anthropic'
-  | 'openai'
-  | 'google'
-  | 'mistral'
-  | 'openrouter'
-  | 'openai-compatible'
-  | 'webllm'
-  | 'chrome-ai'
+  'anthropic' | 'openai' | 'google' | 'mistral' | 'openrouter' | 'openai-compatible' | 'webllm' | 'chrome-ai'
 
 /**
  * A provider as the index document stores it (spec/DATA-MODEL.md section 3.3): synced, and free of any secret.
@@ -343,14 +336,7 @@ export interface ChatRequest {
  * filter (OpenAI `content_filter`, Gemini `SAFETY` and similar); `pause` is Anthropic's `pause_turn`.
  */
 export type StopReason =
-  | 'end'
-  | 'length'
-  | 'tool-calls'
-  | 'stop-sequence'
-  | 'refusal'
-  | 'content-filter'
-  | 'pause'
-  | 'other'
+  'end' | 'length' | 'tool-calls' | 'stop-sequence' | 'refusal' | 'content-filter' | 'pause' | 'other'
 
 /**
  * Token counts as the provider reported them, on the AI SDK's totals; absent means not reported. `input` counts every

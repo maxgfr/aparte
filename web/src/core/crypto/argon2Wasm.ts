@@ -41,7 +41,7 @@ export function checkArgon2Request(r: Argon2Request): void {
 /** Runs Argon2id in the calling thread and returns the tag in a buffer of its own. */
 export async function computeArgon2id(r: Argon2Request): Promise<Bytes> {
   checkArgon2Request(r)
-  if ((!r.secret || !r.secret.length) && r.salt.length >= 16 && r.length >= 16 && r.length <= 64) {
+  if (!r.secret?.length && r.salt.length >= 16 && r.length >= 16 && r.length <= 64) {
     return copy(passwordDeriveKey(r.password, r.salt, { mCost: r.m, tCost: r.t, pCost: r.p, length: r.length }))
   }
   // RFC test vectors that use the optional Argon2 secret or non-format sizes.

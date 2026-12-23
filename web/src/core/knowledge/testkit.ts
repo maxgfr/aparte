@@ -22,9 +22,7 @@ function zip(files: Record<string, string>): Uint8Array {
 
 /** One block of a Word body: a heading (level 1 to 3), a paragraph or a bulleted item. */
 export type DocxBlock =
-  | { readonly heading: string; readonly level?: number }
-  | { readonly p: string }
-  | { readonly li: string }
+  { readonly heading: string; readonly level?: number } | { readonly p: string } | { readonly li: string }
 
 export function makeDocx(blocks: readonly DocxBlock[]): Uint8Array {
   const body = blocks

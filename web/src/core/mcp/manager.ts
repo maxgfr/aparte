@@ -140,10 +140,7 @@ function* causes(error: unknown): Generator<unknown> {
 }
 
 type Classified =
-  | McpProblem
-  | { readonly kind: 'unauthorized' }
-  | { readonly kind: 'network' }
-  | { readonly kind: 'closed' }
+  McpProblem | { readonly kind: 'unauthorized' } | { readonly kind: 'network' } | { readonly kind: 'closed' }
 
 /** What went wrong, from an error of the MCP client, its transport or the fetch below it. */
 export function classify(error: unknown): Classified {
