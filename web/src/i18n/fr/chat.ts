@@ -142,6 +142,8 @@ export const chat = {
   composerLabel: 'Message',
   composerPlaceholder: 'Message',
   composerPlaceholderNoModel: 'Choisissez un modèle pour commencer',
+  draftNotKept:
+    'Cet appareil n’a pas pu conserver ce texte. Envoyez-le ou copiez-le avant de verrouiller ou de fermer Aparté.',
   send: 'Envoyer',
   stop: 'Arrêter',
   sendHint: 'Entrée pour envoyer, Maj+Entrée pour un saut de ligne',

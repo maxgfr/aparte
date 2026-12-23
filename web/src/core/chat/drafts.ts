@@ -9,6 +9,8 @@
  * - The vault lock is held while anything is waiting, so a lock comes after the last word typed.
  * - An empty draft removes the record only when it is still the one this page read or wrote: what another tab keeps for
  *   the same chat stays.
+ * - A draft the device refused to write (no room left) stays in memory: it is what `load` answers, and it is at risk,
+ *   until one of its writes succeeds.
  * - A photo is kept as its message part: its bytes are in the encrypted blob store already.
  */
 import type { LocalStore } from '../contracts/store.ts'
@@ -42,6 +44,10 @@ export interface Drafts {
   detach(): void
   /** Something typed is not stored: still being written, or refused by the device. */
   atRisk(): boolean
+  /** Whether the chat's draft could not be written: only this page's memory holds it. */
+  refused(chat: Id | typeof NEW_CHAT): boolean
+  /** Calls `fn` when `refused` may have changed; returns the unsubscribe function. */
+  onRefused(fn: () => void): () => void
   /** Resolves once everything asked for is done. */
   flush(): Promise<void>
 }
@@ -86,11 +92,21 @@ export function createDrafts(deps: {
   const waiting = new Map<string, Draft>()
   /** What this page last read or wrote of each chat, as stored. */
   const known = new Map<string, string>()
-  const refused = new Set<string>()
+  /** The drafts the device refused, by chat: they are nowhere else. */
+  const refused = new Map<string, Draft>()
+  const watchers = new Set<() => void>()
   const listeners = new Map<string, (draft: Draft) => void>()
   let tail: Promise<unknown> = Promise.resolve()
   let running = 0
   let release: (() => void) | null = null
+
+  /** `draft` is held in memory only, or (null) is no longer. */
+  function setRefused(chat: string, draft: Draft | null): void {
+    const before = refused.has(chat)
+    if (draft === null) refused.delete(chat)
+    else refused.set(chat, draft)
+    if (before !== refused.has(chat)) for (const fn of [...watchers]) fn()
+  }
 
   function enqueue<T>(task: () => Promise<T>): Promise<T> {
     running++
@@ -118,6 +134,8 @@ export function createDrafts(deps: {
   }
 
   async function read(chat: string): Promise<Draft> {
+    const held = refused.get(chat)
+    if (held !== undefined) return held
     const json = await readStored(chat)
     if (json === null) {
       known.delete(chat)
@@ -138,10 +156,9 @@ export function createDrafts(deps: {
         if (json !== known.get(chat)) await store.put('draft', recordId(chat), utf8(json))
         known.set(chat, json)
       }
-      refused.delete(chat)
+      setRefused(chat, null)
     } catch {
-      if (isEmpty(draft)) refused.delete(chat)
-      else refused.add(chat)
+      setRefused(chat, isEmpty(draft) ? null : draft)
     }
   }
 
@@ -171,7 +188,10 @@ export function createDrafts(deps: {
     },
     forget(chat) {
       waiting.delete(chat)
-      void enqueue(() => store.delete('draft', recordId(chat))).catch(() => undefined)
+      void enqueue(() => {
+        setRefused(chat, null)
+        return store.delete('draft', recordId(chat))
+      }).catch(() => undefined)
     },
     onGivenBack(chat, fn) {
       listeners.set(chat, fn)
@@ -180,6 +200,11 @@ export function createDrafts(deps: {
       }
     },
     detach: () => listeners.clear(),
+    refused: (chat) => refused.has(chat),
+    onRefused(fn) {
+      watchers.add(fn)
+      return () => watchers.delete(fn)
+    },
     atRisk: () => running > 0 || refused.size > 0,
     async flush() {
       await tail

@@ -124,6 +124,58 @@ describe('drafts', () => {
     expect(made.atRisk()).toBe(false)
   })
 
+  test('a draft the device refused comes back in its chat, still at risk, until it is written', async () => {
+    const { store } = await openStore(dbName())
+    const { port, state } = watched(store)
+    const { made } = drafts(port)
+    made.save('c1', draft('first words'))
+    await made.flush()
+    state.refuse = true
+    made.save('c1', draft('first words, and many more'))
+    await made.flush()
+
+    // Another chat, then back: the composer saves again what it loads.
+    expect(await made.load('c2')).toEqual(EMPTY_DRAFT)
+    const back = await made.load('c1')
+    expect(back).toEqual(draft('first words, and many more'))
+    made.save('c1', back)
+    await made.flush()
+    expect(made.atRisk()).toBe(true)
+
+    // A message given back joins it.
+    made.giveBack('c1', draft('not sent'))
+    expect(await made.load('c1')).toEqual(draft('not sent\n\nfirst words, and many more'))
+
+    state.refuse = false
+    made.save('c1', await made.load('c1'))
+    await made.flush()
+    expect(made.atRisk()).toBe(false)
+    expect(await drafts(store).made.load('c1')).toEqual(draft('not sent\n\nfirst words, and many more'))
+  })
+
+  test('forgetting a chat, or emptying its field, ends the risk of a refused draft', async () => {
+    const { store } = await openStore(dbName())
+    const { port, state } = watched(store)
+    const { made } = drafts(port)
+    let told = 0
+    const stop = made.onRefused(() => told++)
+    state.refuse = true
+    made.save('c1', draft('one'))
+    made.save('c2', draft('two'))
+    await made.flush()
+    expect(made.refused('c1')).toBe(true)
+    expect(told).toBe(2)
+    made.forget('c1')
+    made.save('c2', EMPTY_DRAFT)
+    await made.flush()
+    stop()
+    expect(told).toBe(4)
+    expect(made.refused('c1')).toBe(false)
+    expect(made.atRisk()).toBe(false)
+    expect(await made.load('c1')).toEqual(EMPTY_DRAFT)
+    expect(await made.load('c2')).toEqual(EMPTY_DRAFT)
+  })
+
   test('a record that is not a draft reads as an empty one', async () => {
     const { store } = await openStore(dbName())
     for (const json of ['null', '[]', '{"text":3,"photos":[{"type":"file"},null]}']) {

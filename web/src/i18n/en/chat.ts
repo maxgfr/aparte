@@ -134,6 +134,7 @@ export const chat = {
   composerLabel: 'Message',
   composerPlaceholder: 'Message',
   composerPlaceholderNoModel: 'Pick a model to start',
+  draftNotKept: 'This device could not keep this text. Send or copy it before you lock or close Aparté.',
   send: 'Send',
   stop: 'Stop',
   sendHint: 'Enter to send, Shift+Enter for a new line',

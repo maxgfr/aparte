@@ -8,6 +8,7 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react'
 import { useSession } from '../../app/chat.tsx'
 import { takeSharedDraft } from '../../app/inbox.tsx'
@@ -86,6 +87,8 @@ function useAutoGrow(value: string) {
   }, [value])
   return ref
 }
+
+const noChange = () => () => undefined
 
 let attachmentSeq = 0
 
@@ -170,6 +173,8 @@ export function Composer(props: ComposerProps) {
       unsubscribe()
     }
   }, [drafts, draftId])
+  // The device had no room for it: it is said, for a lock or a closed page would take the draft along.
+  const notKept = useSyncExternalStore(drafts?.onRefused ?? noChange, () => drafts?.refused(draftId) ?? false)
   const latest = useRef({ attachments, loaded })
   latest.current = { attachments, loaded }
   useEffect(() => {
@@ -351,6 +356,11 @@ export function Composer(props: ComposerProps) {
       )}
       {!creating && ready.length > 0 && model !== null && !model.capabilities.vision && (
         <p className={styles.warningText}>{t('chat.attachNoVision')}</p>
+      )}
+      {notKept && (
+        <p className={styles.warningText} role="status">
+          {t('chat.draftNotKept')}
+        </p>
       )}
       {dragging && <p className={styles.caption}>{t('chat.attachDrop')}</p>}
       <div className={styles.field}>
