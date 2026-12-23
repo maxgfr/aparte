@@ -162,9 +162,10 @@ export function setPurifyLabels(next: PurifyLabels): void {
 
 /**
  * Sanitises HTML built by the renderer from untrusted Markdown into nodes of this document, parsed through the
- * `dompurify` Trusted Types policy. The fragment is a template: insert clones of it (`cloneNode(true)`).
+ * `dompurify` Trusted Types policy. The fragment is a template: insert clones of it (`cloneNode(true)`). DOMPurify
+ * gives null when it keeps nothing, not even a root: that shows as nothing.
  */
 export function sanitize(html: string): DocumentFragment {
   install()
-  return DOMPurify.sanitize(html, { ...CONFIG, RETURN_DOM_FRAGMENT: true })
+  return DOMPurify.sanitize(html, { ...CONFIG, RETURN_DOM_FRAGMENT: true }) ?? document.createDocumentFragment()
 }
