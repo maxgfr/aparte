@@ -52,6 +52,7 @@ export const about = {
   languageSystem: 'Device language',
   languageFailed: 'This language could not load. Check the connection, then try again.',
   linksTitle: 'Source',
+  howItWorks: 'What Aparté does, and its limits',
   sourceCode: 'Source code on GitHub',
   reportIssue: 'Report a problem',
   securityPolicy: 'Security policy',

@@ -58,6 +58,7 @@ export const about = {
   languageSystem: 'Gerätesprache',
   languageFailed: 'Diese Sprache konnte nicht geladen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
   linksTitle: 'Quellcode',
+  howItWorks: 'Was Aparté kann und wo die Grenzen liegen',
   sourceCode: 'Quellcode auf GitHub',
   reportIssue: 'Problem melden',
   securityPolicy: 'Sicherheitsrichtlinie',

@@ -68,7 +68,9 @@ Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=()
 - **Not** on `sandbox/runner.html`, `sandbox/artifact.html`, `oauth-callback.html` or `move.html`: each carries its own
   policy in its markup, and the app's policy would stop them (the sandbox pages run `blob:` workers, the callback an
   inline script allowed by its hash; `move.html`, which only serves the published app, needs the window it opens).
-  `X-Content-Type-Options`, `Referrer-Policy` and HSTS suit them too.
+  `X-Content-Type-Options`, `Referrer-Policy` and HSTS suit them too. The pages under `about/` carry their own policy as
+  well; they, `robots.txt`, `sitemap.xml` and the tags of `index.html` name the published app, so a copy that should
+  be found under its own address has to change them.
 - Everywhere: `X-Content-Type-Options: nosniff`, and HSTS.
 - Types: `.js` as `text/javascript`, `.webmanifest` as `application/manifest+json`, `.wasm` as `application/wasm`.
 - Caching: `assets/` files are named by their content and may be cached for a year (`immutable`); `index.html`,

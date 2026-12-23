@@ -7,7 +7,8 @@
  * 2. In `dist`, once built: every place the shipped JavaScript could evaluate code, which the CSP blocks (an
  *    unexpected one is a feature broken in production, or a dependency to look at), leaving out text inside comments
  *    and literals but not a literal used as a computed member key; the production CSP `<meta>` in
- *    `index.html`, ahead of everything it governs; no inline script or style; no external URL in `src`/`href`.
+ *    `index.html`, ahead of everything it governs; no inline script or style; no external URL in `src`/`href`. The
+ *    structured data (`application/ld+json`, never executed) and the canonical address (never fetched) are let through.
  *
  * Comments are blanked before matching (so prose about `innerHTML` is fine) but strings are not, so
  * `el['innerHTML']` is still caught. The checks are text matches, not a type analysis: they catch the ordinary ways
@@ -575,6 +576,9 @@ export function parseTags(html: string): Tag[] {
   return tags
 }
 
+/** The published address, which any build may name as its canonical one. */
+const CANONICAL = 'https://aparte.maxgfr.fr/'
+
 /**
  * Checks the built page: one production CSP `<meta>`, before any script, style or link it must govern; no inline
  * script, style or event handler (the policy would block them); no `src`/`href` leaving the app's origin.
@@ -647,7 +651,8 @@ export function checkIndexHtml(
   }
 
   for (const tag of tags) {
-    if (tag.name === 'script' && !tag.attrs.has('src')) {
+    if (tag.name === 'link' && tag.attrs.get('rel') === 'canonical' && tag.attrs.get('href') === CANONICAL) continue
+    if (tag.name === 'script' && !tag.attrs.has('src') && tag.attrs.get('type') !== 'application/ld+json') {
       report(tag.index, 'inline-script', 'inline <script>: the CSP blocks it (no unsafe-inline, no hash)')
     }
     if (tag.name === 'style') report(tag.index, 'inline-style', 'inline <style>: the CSP blocks it')

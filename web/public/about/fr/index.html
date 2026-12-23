@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Aparté, un chat IA privé avec vos propres clés API</title>
+<meta name="description" content="Ce que fait Aparté, les modèles d’IA qu’il sait utiliser, ce que reçoit quand même le fournisseur, la synchronisation, et ce qu’il faut pour commencer.">
+<link rel="canonical" href="https://aparte.maxgfr.fr/about/fr/">
+<link rel="alternate" hreflang="en" href="https://aparte.maxgfr.fr/about/">
+<link rel="alternate" hreflang="fr" href="https://aparte.maxgfr.fr/about/fr/">
+<link rel="alternate" hreflang="x-default" href="https://aparte.maxgfr.fr/about/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aparté">
+<meta property="og:title" content="Aparté, un chat IA privé avec vos propres clés API">
+<meta property="og:description" content="Ce que fait Aparté, les modèles d’IA qu’il sait utiliser, ce que reçoit quand même le fournisseur, la synchronisation, et ce qu’il faut pour commencer.">
+<meta property="og:url" content="https://aparte.maxgfr.fr/about/fr/">
+<meta property="og:image" content="https://aparte.maxgfr.fr/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Aparté","url":"https://aparte.maxgfr.fr/","description":"Ce que fait Aparté, les modèles d’IA qu’il sait utiliser, ce que reçoit quand même le fournisseur, la synchronisation, et ce qu’il faut pour commencer.","image":"https://aparte.maxgfr.fr/og.png","applicationCategory":"ProductivityApplication","operatingSystem":"Any","inLanguage":["en","fr","de"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"sameAs":"https://github.com/maxgfr/aparte","author":{"@type":"Person","name":"Maxime Golfier","url":"https://maxgfr.fr/"}}</script>
+<link rel="icon" href="../../logo.svg">
+<style>
+:root{color-scheme:light dark;--accent:#1d6b5a;--bg:#fff;--fg:#17181c;--soft:#5a5d66;--line:#e3e4e8}
+@media (prefers-color-scheme:dark){:root{--accent:color-mix(in oklab,#1d6b5a 45%,#fff);--bg:#121317;--fg:#eceded;--soft:#a5a8b1;--line:#2b2d34}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:1.0625rem/1.6 system-ui,sans-serif}
+main,header,footer{max-width:42rem;margin:0 auto;padding:0 1.25rem}header{display:flex;align-items:center;gap:.75rem;padding-top:2rem}
+header img{width:2.5rem;height:2.5rem;border-radius:.5rem}header a.name{color:inherit;font-weight:600;text-decoration:none}header a.lang{margin-left:auto}
+h1{font-size:clamp(1.75rem,1.3rem + 2vw,2.5rem);line-height:1.15;letter-spacing:-.02em;margin:2.5rem 0 1rem;text-wrap:balance}
+h2{font-size:1.25rem;line-height:1.3;margin:2.5rem 0 .5rem}h3{font-size:1.0625rem;margin:1.25rem 0 .25rem}p{margin:.5rem 0;text-wrap:pretty}ul{padding-left:1.25rem}li{margin:.25rem 0}
+a{color:var(--accent);text-underline-offset:.2em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:.25rem}
+a.open{display:inline-block;margin:1.25rem 0;padding:.75rem 1.25rem;border-radius:.625rem;background:var(--accent);color:var(--bg);font-weight:600;text-decoration:none}
+footer{margin-top:3rem;padding-top:1.25rem;padding-bottom:3rem;border-top:1px solid var(--line);color:var(--soft)}
+</style>
+</head>
+<body>
+<header><img src="../../logo.svg" alt="" width="40" height="40"><a class="name" href="../../">Aparté</a><a class="lang" hreflang="en" lang="en" href="../">In English</a></header>
+<main>
+<h1>Un chat avec l’IA dont vous gardez l’historique</h1>
+<p>Aparté est une application de discussion avec des modèles d’IA, qui tourne entièrement dans votre navigateur. Vous y branchez les modèles de votre choix avec vos propres clés API, ou des modèles qui tournent sur votre ordinateur. Les conversations, les documents et les photos sont enregistrés chiffrés sur votre appareil.</p>
+<p>Elle s’adresse à ceux qui utilisent l’IA tous les jours et n’ont pas envie de laisser tout l’historique de leurs questions dans le compte de quelqu’un d’autre.</p>
+<p><a class="open" href="../../">Ouvrir Aparté</a></p>
+<h2>Quels modèles</h2>
+<p>Avec une clé : Anthropic, OpenAI, Google Gemini, Mistral, OpenRouter et de nombreux services compatibles avec l’API d’OpenAI. Sur votre ordinateur : Ollama, LM Studio et Jan. Dans le navigateur lui-même : de petits modèles grâce à WebGPU, et Gemini Nano dans Chrome.</p>
+<p>Vous pouvez poser la même question à plusieurs modèles côte à côte, modifier un message en gardant les deux versions, ou redemander une réponse sans perdre la première.</p>
+<h2>Au-delà de la discussion</h2>
+<p>Aparté cherche dans vos documents et cite les passages utilisés, fait des recherches sur le web avec des citations vérifiées, exécute de petits programmes Python ou JavaScript dans un cadre isolé, écrit sous la dictée et lit les réponses à voix haute. Il se connecte à des serveurs MCP et demande votre accord avant de lancer un outil, en montrant ce qui va être envoyé. Une version en ligne de commande ouvre le même coffre depuis un terminal.</p>
+<h2>Ce qui reste chez vous, ce qui part</h2>
+<p>Le message que vous envoyez va directement de votre navigateur au fournisseur du modèle choisi, qui lui applique ses propres règles. Avec un modèle local, il ne quitte pas votre ordinateur. Aucun serveur d’Aparté ne se trouve au milieu, et l’écran « À propos » liste toutes les adresses contactées depuis l’ouverture.</p>
+<p>Sur l’appareil, tout est chiffré. Au départ, c’est le navigateur qui garde la clé, et l’application s’ouvre sans rien demander. Activez la protection par phrase de passe si quelqu’un d’autre peut utiliser le même navigateur.</p>
+<h2>Plusieurs appareils</h2>
+<p>La synchronisation est facultative et passe par un espace qui vous appartient : un dépôt GitHub privé, un stockage compatible S3, un dossier ou un fichier d’archive. Seules des données chiffrées y arrivent. Les clés API ne sont jamais synchronisées : il faut les saisir sur chaque appareil.</p>
+<h2>À savoir avant de commencer</h2>
+<ul>
+<li>Il vous faut la clé d’un fournisseur, qui facture l’usage, ou un ordinateur capable de faire tourner un modèle.</li>
+<li>Les modèles qui tournent dans le navigateur sont petits. Ils conviennent aux questions courtes et pèsent de quelques centaines de mégaoctets à plusieurs gigaoctets.</li>
+<li>Certains fournisseurs refusent les appels venant d’une page web. Une option les affiche, à utiliser avec un proxy que vous hébergez.</li>
+<li>Si vous protégez le coffre puis perdez à la fois la phrase de passe et le kit d’urgence, personne ne pourra l’ouvrir à votre place.</li>
+<li>Effacer les données du site dans le navigateur supprime vos conversations, sauf si vous les avez synchronisées ou exportées.</li>
+</ul>
+<h2>Questions</h2>
+<h3>Faut-il un abonnement ?</h3>
+<p>Pas pour Aparté, qui est gratuit et libre, sous licence MIT. Votre fournisseur facture les appels faits avec votre clé, souvent selon la quantité de texte.</p>
+<h3>Le fournisseur peut-il lire mes messages ?</h3>
+<p>Oui, comme avec toute application qui utilise ses modèles : il doit lire un message pour y répondre. Si cela vous gêne, prenez un modèle qui tourne sur votre ordinateur.</p>
+<h3>Est-ce que ça marche sur téléphone ?</h3>
+<p>Oui. Aparté s’installe depuis le navigateur sur iPhone, Android et ordinateur. L’application s’ouvre hors connexion, mais un modèle distant demande du réseau.</p>
+<h3>Puis-je reprendre mes anciennes conversations ?</h3>
+<p>L’écran « Importer et exporter » lit les exports de ChatGPT, de Claude et d’Open WebUI. Il enregistre aussi une conversation dans un fichier, ou tout le coffre dans une sauvegarde chiffrée une fois la phrase de passe activée.</p>
+</main>
+<footer>
+<p><a href="https://github.com/maxgfr/aparte">Code source sur GitHub</a>. Fait par <a href="https://maxgfr.fr/">Maxime Golfier</a>.</p>
+<p>Autres apps : <a href="https://webslm.maxgfr.fr/">webslm</a>, <a href="https://verbatim.maxgfr.fr/">verbatim</a>, <a href="https://hush.maxgfr.fr/">hush</a>, <a href="https://amphi.maxgfr.fr/">amphi</a>.</p>
+</footer>
+</body>
+</html>

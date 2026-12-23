@@ -12,6 +12,7 @@
       "!dist",
       "!dist-shared",
       "!public/move.html",
+      "!public/about",
       "!dev-dist",
       "!coverage",
       "!playwright-report",

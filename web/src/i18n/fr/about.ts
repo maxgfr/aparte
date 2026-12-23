@@ -58,6 +58,7 @@ export const about = {
   languageSystem: 'Langue de l’appareil',
   languageFailed: 'Cette langue n’a pas pu se charger. Vérifiez la connexion, puis réessayez.',
   linksTitle: 'Source',
+  howItWorks: 'Ce que fait Aparté, et ses limites',
   sourceCode: 'Code source sur GitHub',
   reportIssue: 'Signaler un problème',
   securityPolicy: 'Politique de sécurité',

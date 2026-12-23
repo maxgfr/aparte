@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>How Aparté keeps your AI chats private on your own device</title>
+<meta name="description" content="What Aparté does, which AI models it can talk to, what a provider still receives, how sync works, and what you need to start: a browser and a key or a local model.">
+<link rel="canonical" href="https://aparte.maxgfr.fr/about/">
+<link rel="alternate" hreflang="en" href="https://aparte.maxgfr.fr/about/">
+<link rel="alternate" hreflang="fr" href="https://aparte.maxgfr.fr/about/fr/">
+<link rel="alternate" hreflang="x-default" href="https://aparte.maxgfr.fr/about/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aparté">
+<meta property="og:title" content="How Aparté keeps your AI chats private on your own device">
+<meta property="og:description" content="What Aparté does, which AI models it can talk to, what a provider still receives, how sync works, and what you need to start: a browser and a key or a local model.">
+<meta property="og:url" content="https://aparte.maxgfr.fr/about/">
+<meta property="og:image" content="https://aparte.maxgfr.fr/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Aparté","url":"https://aparte.maxgfr.fr/","description":"What Aparté does, which AI models it can talk to, what a provider still receives, how sync works, and what you need to start: a browser and a key or a local model.","image":"https://aparte.maxgfr.fr/og.png","applicationCategory":"ProductivityApplication","operatingSystem":"Any","inLanguage":["en","fr","de"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"sameAs":"https://github.com/maxgfr/aparte","author":{"@type":"Person","name":"Maxime Golfier","url":"https://maxgfr.fr/"}}</script>
+<link rel="icon" href="../logo.svg">
+<style>
+:root{color-scheme:light dark;--accent:#1d6b5a;--bg:#fff;--fg:#17181c;--soft:#5a5d66;--line:#e3e4e8}
+@media (prefers-color-scheme:dark){:root{--accent:color-mix(in oklab,#1d6b5a 45%,#fff);--bg:#121317;--fg:#eceded;--soft:#a5a8b1;--line:#2b2d34}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:1.0625rem/1.6 system-ui,sans-serif}
+main,header,footer{max-width:42rem;margin:0 auto;padding:0 1.25rem}header{display:flex;align-items:center;gap:.75rem;padding-top:2rem}
+header img{width:2.5rem;height:2.5rem;border-radius:.5rem}header a.name{color:inherit;font-weight:600;text-decoration:none}header a.lang{margin-left:auto}
+h1{font-size:clamp(1.75rem,1.3rem + 2vw,2.5rem);line-height:1.15;letter-spacing:-.02em;margin:2.5rem 0 1rem;text-wrap:balance}
+h2{font-size:1.25rem;line-height:1.3;margin:2.5rem 0 .5rem}h3{font-size:1.0625rem;margin:1.25rem 0 .25rem}p{margin:.5rem 0;text-wrap:pretty}ul{padding-left:1.25rem}li{margin:.25rem 0}
+a{color:var(--accent);text-underline-offset:.2em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:.25rem}
+a.open{display:inline-block;margin:1.25rem 0;padding:.75rem 1.25rem;border-radius:.625rem;background:var(--accent);color:var(--bg);font-weight:600;text-decoration:none}
+footer{margin-top:3rem;padding-top:1.25rem;padding-bottom:3rem;border-top:1px solid var(--line);color:var(--soft)}
+</style>
+</head>
+<body>
+<header><img src="../logo.svg" alt="" width="40" height="40"><a class="name" href="../">Aparté</a><a class="lang" hreflang="fr" lang="fr" href="fr/">En français</a></header>
+<main>
+<h1>An AI chat that keeps its records on your side</h1>
+<p>Aparté is a chat app for AI models that runs entirely in your browser. You connect the models you want with your own API keys, or use models that run on your own computer. Your conversations, documents and photos are stored encrypted on your device.</p>
+<p>It is made for people who use AI every day and would rather not leave the whole history of their questions in somebody else’s account.</p>
+<p><a class="open" href="../">Open Aparté</a></p>
+<h2>Which models it can use</h2>
+<p>With a key: Anthropic, OpenAI, Google Gemini, Mistral, OpenRouter and many services compatible with the OpenAI API. On your computer: Ollama, LM Studio and Jan. Inside the browser: small models through WebGPU, and Gemini Nano in Chrome.</p>
+<p>You can compare several models side by side on the same question, edit a message and keep both versions, or ask again without losing the first answer.</p>
+<h2>More than chatting</h2>
+<p>Aparté can search your own documents and cite the passages it used, look things up on the web with checked citations, run small Python or JavaScript programs in an isolated frame, take dictation and read answers aloud. It connects to MCP servers and asks for your approval before a tool runs, showing what will be sent. A command-line version opens the same vault from a terminal.</p>
+<h2>What stays on your device, and what leaves it</h2>
+<p>The message you send goes straight from your browser to the model provider you picked, and that provider applies its own rules to it. With a local model, it does not leave your computer. Aparté has no server in between, and its About screen lists every address contacted since you opened it.</p>
+<p>On your device, everything is encrypted. At first the browser keeps the key, so the app opens without asking anything. Turn on passphrase protection if someone else may use the same browser.</p>
+<h2>Several devices</h2>
+<p>Sync is optional. It uses storage you own: a private GitHub repository, an S3-compatible bucket, a folder or an archive file. Only encrypted data gets there. API keys never sync, so you enter them again on each device.</p>
+<h2>What to know before you start</h2>
+<ul>
+<li>You need a key from a provider, which charges you for use, or a computer able to run a model.</li>
+<li>The models that run inside the browser are small. They suit short questions and take from a few hundred megabytes to several gigabytes to download.</li>
+<li>Some providers refuse calls made from a web page. An option lists them, for use through a proxy that you run.</li>
+<li>If you protect the vault and lose both your passphrase and your Emergency Kit, nobody can open it for you.</li>
+<li>Clearing the site’s data in the browser deletes your conversations, unless you sync or export them.</li>
+</ul>
+<h2>Questions</h2>
+<h3>Do I need a subscription?</h3>
+<p>Not for Aparté, which is free and open source under the MIT licence. Your model provider bills the calls made with your key, often by the amount of text.</p>
+<h3>Can the provider read my messages?</h3>
+<p>Yes, as with any app that uses its models: a provider must read a message to answer it. If that is a problem, use a model that runs on your computer.</p>
+<h3>Does it work on a phone?</h3>
+<p>Yes. It installs from the browser on iPhone and Android, and on a computer. The app itself opens offline, but a remote model needs a connection.</p>
+<h3>Can I bring my old conversations?</h3>
+<p>Import and export reads exports from ChatGPT, Claude and Open WebUI. It can also save a conversation as a file, or the whole vault as an encrypted backup once a passphrase protects it.</p>
+</main>
+<footer>
+<p><a href="https://github.com/maxgfr/aparte">Source code on GitHub</a>. Made by <a href="https://maxgfr.fr/">Maxime Golfier</a>.</p>
+<p>Other apps: <a href="https://webslm.maxgfr.fr/">webslm</a>, <a href="https://verbatim.maxgfr.fr/">verbatim</a>, <a href="https://hush.maxgfr.fr/">hush</a>, <a href="https://amphi.maxgfr.fr/">amphi</a>.</p>
+</footer>
+</body>
+</html>

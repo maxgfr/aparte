@@ -361,6 +361,15 @@ describe('checkIndexHtml', () => {
     expect(ruleIds(good.replace('<body>', '<body onload="go()">'))).toEqual(['inline-handler'])
   })
 
+  test('lets through structured data and the canonical address of the published app, nothing else', () => {
+    const inHead = (tag: string) => ruleIds(good.replace('</head>', `${tag}</head>`))
+    expect(inHead('<script type="application/ld+json">{"@type":"WebApplication"}</script>')).toEqual([])
+    expect(inHead('<script type="application/json">{}</script>')).toEqual(['inline-script'])
+    expect(inHead('<link rel="canonical" href="https://aparte.maxgfr.fr/">')).toEqual([])
+    expect(inHead('<link rel="canonical" href="https://other.example/">')).toEqual(['external-url'])
+    expect(inHead('<link rel="stylesheet" href="https://aparte.maxgfr.fr/">')).toEqual(['external-url'])
+  })
+
   test('refuses src and href that leave the origin', () => {
     expect(ruleIds(good.replace('</head>', '<script src="https://cdn.example/x.js"></script></head>'))).toEqual([
       'external-url',

@@ -46,6 +46,8 @@ test('at the root of an origin of its own, every path is the app’s but the pag
   expect(servesAppShell(at('/index.html'), own, '/')).toBe(true)
   for (const path of ['/oauth-callback.html?code=abc', '/sandbox/artifact.html', '/move.html', '/move.html?x=1#y'])
     expect(servesAppShell(at(path), own, '/')).toBe(false)
+  for (const path of ['/about/', '/about/fr/', '/robots.txt', '/sitemap.xml', '/og.png'])
+    expect(servesAppShell(at(path), own, '/')).toBe(false)
   expect(isShareTarget('POST', at('/share'), own, '/')).toBe(true)
   expect(fromOwnWindow({ type: 'window', frameType: 'top-level', url: `${own}/#/chat` }, own, '/')).toBe(true)
   // The page that copies the data of the first address is not a window of the app.

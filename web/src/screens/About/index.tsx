@@ -7,7 +7,7 @@ import { useToast } from '../../app/toast.tsx'
 import { usePref } from '../../app/usePref.ts'
 import { useVault } from '../../app/vault.tsx'
 import { detectLocale, type Key, LOCALE_NAMES, LOCALES } from '../../i18n/index.ts'
-import { useSetLocale, useT } from '../../i18n/react.tsx'
+import { useLocale, useSetLocale, useT } from '../../i18n/react.tsx'
 import { type NetPurpose, networkLog } from '../../security/net.ts'
 import { ListGroup, ListRow } from '../../ui/components/List.tsx'
 import { Segmented } from '../../ui/components/Segmented.tsx'
@@ -83,6 +83,7 @@ function useStorageState(): StorageState | null {
 /** About: this build, the protections in force in this page, where it runs, and where its source lives. */
 export default function About() {
   const t = useT()
+  const locale = useLocale()
   const [theme, setTheme] = useTheme()
   const [language, setLanguage] = useLanguage()
   // Trusted Types cannot change during a page's life: read once.
@@ -210,6 +211,10 @@ export default function About() {
       </section>
 
       <ListGroup title={t('about.linksTitle')}>
+        <ListRow
+          title={t('about.howItWorks')}
+          external={{ href: locale === 'fr' ? './about/fr/' : './about/', note: t('common.opensInNewTab') }}
+        />
         <ListRow title={t('about.sourceCode')} external={{ href: REPOSITORY, note: t('common.opensInNewTab') }} />
         <ListRow
           title={t('about.reportIssue')}

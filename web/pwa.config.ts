@@ -71,6 +71,9 @@ export function pwaOptions(base: string): Partial<VitePWAOptions> {
         'oauth-callback.html',
         // The page that copies the data of the former address: from the network as well, never from the precache.
         'move.html',
+        // What search engines and people without the app read, and its preview picture: never needed offline.
+        'about/**',
+        'og.png',
         // Heavy optional runtimes load on demand, pinned by hash in code, never at install.
         'pyodide/**',
         'ort/**',
