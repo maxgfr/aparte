@@ -109,6 +109,8 @@ Responses are always JSON, never an SSE stream. `GET` (the server-to-client stre
   its own process group) and the session id is the bridge's (128 random bits, hex). Up to 4 copies of one server run
   at once; a new session ends the least recently used one, and sessions idle for an hour end when another starts.
   Ending a session kills the server's process group; stopping the bridge (Ctrl-C, SIGTERM) ends them all.
+- MCP has no sessions from `2026-07-28` on, and clients of that version do not send `Mcp-Session-Id`. When
+  `initialize` asks for a version newer than `2025-11-25`, the bridge asks the server for `2025-11-25` instead.
 - A request is written to the server's stdin as one line, and the response with the same `id` is returned. Two
   pending requests of a session with the same `id` are refused (**400**).
 - Requests the server sends on its own (sampling, roots, elicitation) are answered by the bridge with error
@@ -144,7 +146,8 @@ Refusals by the rules above, and failures of the bridge, have a JSON-RPC error b
 | 502 | the server could not start, exited, is unreachable, or asks for a login (`aparte mcp login <name>`) | `-32603` (`-32001` for a login) |
 | 504 | the server did not answer in time (30 s for `initialize`, 300 s otherwise) | `-32603` |
 
-502 and 504 errors carry the `id` of the request when there is one. A server that asks the bridge for authorization is reported as
+502 and 504 errors, and the 400 of a bridged stdio server for a missing session id, carry the `id` of the request
+when there is one. A server that asks the bridge for authorization is reported as
 502, never as 401: a 401 always means the bridge token is wrong. Errors of the MCP methods themselves (unknown
 method, unknown tool, a failing tool) are ordinary JSON-RPC responses with status 200.
 

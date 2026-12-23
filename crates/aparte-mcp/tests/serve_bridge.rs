@@ -607,6 +607,8 @@ async fn the_bridge_relays_a_stdio_server_to_the_web_app() {
     assert_eq!(body["result"]["content"][0]["text"], "through the bridge");
     let r = post(&url, Some(&bearer), app, None, &call(4, "echo", json!({"text": "x"}))).await;
     assert_eq!(r.status(), 400, "the session id is required");
+    let body: Value = r.json().await.expect("json");
+    assert_eq!(body["id"], 4, "a client waits for the answer of its own request");
     let r = client()
         .get(&url)
         .header("authorization", &bearer)
@@ -661,6 +663,30 @@ async fn the_bridge_relays_a_stdio_server_to_the_web_app() {
         .expect("connect");
     assert_eq!(conn.tools.len(), 4);
     conn.shutdown().await;
+    bridge.shutdown().await;
+}
+
+/// MCP 2026-07-28 has no sessions: a client that got it would stop sending the id the bridge needs.
+#[tokio::test]
+async fn a_bridged_stdio_server_is_asked_for_a_version_with_sessions() {
+    let dir = tempfile::tempdir().expect("dir");
+    let (log, _) = bridge_log();
+    let bridge = Arc::new(Bridge::new(vec![stdio("mock", &[])], ConnectOptions::new(dir.path()), log).expect("bridge"));
+    let running = start(bridge.clone()).await;
+    let url = format!("{}/mcp/mock", running.base);
+    let bearer = running.bearer();
+    for (asked, answered) in [("2026-07-28", "2025-11-25"), ("2025-06-18", "2025-06-18")] {
+        let mut msg = init();
+        msg["params"]["protocolVersion"] = json!(asked);
+        let r = post(&url, Some(&bearer), None, None, &msg).await;
+        assert_eq!(r.status(), 200);
+        assert!(r.headers().contains_key("mcp-session-id"));
+        let body: Value = r.json().await.expect("json");
+        assert_eq!(
+            body["result"]["protocolVersion"], answered,
+            "the mock answers what it was asked"
+        );
+    }
     bridge.shutdown().await;
 }
 

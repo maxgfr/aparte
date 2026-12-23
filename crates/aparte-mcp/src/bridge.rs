@@ -32,8 +32,8 @@ use crate::auth::authorized_manager;
 use crate::client::{ConnectOptions, check_url, http_client, kill_group, log_stderr, stdio_command};
 use crate::config::{ServerConfig, Transport, expand_env};
 use crate::loopback::{
-    Body, Handler, Inbound, Message, classify, empty, json_response, method_not_allowed, new_session_id, refusal,
-    rpc_error,
+    Body, Handler, Inbound, Message, PROTOCOL_VERSIONS, classify, empty, json_response, method_not_allowed,
+    new_session_id, refusal, rpc_error,
 };
 
 /// The endpoints: `/mcp/<name>`.
@@ -411,7 +411,8 @@ impl Bridge {
             }
         } else {
             let Some(wanted) = req.header("mcp-session-id") else {
-                return refusal(StatusCode::BAD_REQUEST, "Mcp-Session-Id is required after initialize");
+                let m = "Mcp-Session-Id is required after initialize";
+                return rpc_error(StatusCode::BAD_REQUEST, request_id(kind), -32600, m);
             };
             let found = up.sessions.lock().await.iter().find(|s| s.id == wanted).cloned();
             match found {
@@ -420,6 +421,8 @@ impl Bridge {
             }
         };
         session.touch();
+        let with_sessions = if is_init { ask_for_sessions(msg) } else { None };
+        let msg = with_sessions.as_ref().unwrap_or(msg);
         let Message::Request { id, .. } = kind else {
             return match session.write(msg).await {
                 Ok(()) => empty(StatusCode::ACCEPTED),
@@ -726,6 +729,19 @@ impl Bridge {
         self.record(name, &msg, &kind, resp.status());
         resp
     }
+}
+
+/// `initialize` asking for a version newer than those with sessions, asking for the newest of these instead. From
+/// 2026-07-28 on MCP has no sessions and clients no longer send the id that finds their copy of the server.
+fn ask_for_sessions(init: &Value) -> Option<Value> {
+    let asked = init.pointer("/params/protocolVersion").and_then(Value::as_str)?;
+    // Versions are dates, so they compare as text.
+    if asked <= PROTOCOL_VERSIONS[0] {
+        return None;
+    }
+    let mut init = init.clone();
+    *init.pointer_mut("/params/protocolVersion")? = json!(PROTOCOL_VERSIONS[0]);
+    Some(init)
 }
 
 fn request_id(kind: &Message) -> Option<&Value> {
