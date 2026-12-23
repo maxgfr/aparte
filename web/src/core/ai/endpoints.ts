@@ -75,3 +75,16 @@ export function needsKey(provider: Pick<ProviderConfig, 'kind' | 'baseUrl'>): bo
   if (provider.kind === 'webllm' || provider.kind === 'chrome-ai') return false
   return !(provider.kind === 'openai-compatible' && isLocalEndpoint(provider.baseUrl))
 }
+
+/** A model that turns text into vectors, by its name: a server lists it next to the ones that answer. */
+const EMBEDDING = /embed|minilm|(?:^|[/-])(?:bge|gte|e5)-/i
+
+/** The model to start with among those a server has: the preset's, in whatever tag, else the first that can chat. */
+export function installedDefault(installed: readonly string[], preferred: string | undefined): string | undefined {
+  return (
+    installed.find((m) => m === preferred) ??
+    installed.find((m) => preferred !== undefined && m.startsWith(`${preferred}:`)) ??
+    installed.find((m) => !EMBEDDING.test(m)) ??
+    installed[0]
+  )
+}

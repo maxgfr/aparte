@@ -150,3 +150,19 @@ test('Ollama on this computer: diagnosis, model list and a streamed answer', asy
   expect(chats).toHaveLength(1)
   expect(chats[0]).toMatchObject({ model: 'qwen2.5:0.5b', stream: true })
 })
+
+test('Ollama offers the models it has from the start, not the one of the preset', async ({ page, context, gates }) => {
+  gates.userEndpoint(OLLAMA)
+  await context.route(`${OLLAMA}/**`, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    const data = [{ id: 'nomic-embed-text' }, { id: 'qwen2.5:0.5b' }]
+    return route.fulfill({ headers: CORS, json: { object: 'list', data } })
+  })
+  await createVault(page)
+  await openModels(page)
+  await page.getByRole('link', { name: /^Ollama/ }).click()
+  await page.getByRole('button', { name: chat.providerCreate, exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Ollama' })).toBeVisible()
+  await expect(page.getByText('qwen2.5:0.5b', { exact: true })).toBeVisible(ANSWER_WAIT)
+  await expect(page.getByText('llama3.2', { exact: true })).toHaveCount(0)
+})

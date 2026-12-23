@@ -21,7 +21,7 @@ import { paths, providerPath, providerSourceOf } from '../../app/routes.ts'
 import { useToast } from '../../app/toast.tsx'
 import { useVault } from '../../app/vault.tsx'
 import { type ForeignProvider, findForeign, findProvider, providerFields, sortedModels } from '../../core/ai/catalog.ts'
-import { normalizeBaseUrl } from '../../core/ai/endpoints.ts'
+import { installedDefault, normalizeBaseUrl } from '../../core/ai/endpoints.ts'
 import { DEFAULT_BASE_URLS } from '../../core/ai/providers.ts'
 import type { ConnectionCheck, ProviderConfig } from '../../core/contracts/ai.ts'
 import { useT } from '../../i18n/react.tsx'
@@ -45,6 +45,10 @@ import { ChromeAiStatus, deviceServiceName, NewDeviceProvider, ServerDiagnosis, 
 /** Whether a key may be stored: no surrounding whitespace, no control character, not empty. */
 function keyProblem(key: string): boolean {
   return key === '' || key.trim() !== key || /\p{Cc}/u.test(key)
+}
+
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((item, i) => item === b[i])
 }
 
 function addressOf(provider: Pick<ProviderConfig, 'kind' | 'baseUrl'>): string {
@@ -139,6 +143,22 @@ export function NewProvider() {
   // A maker's key page only for the maker's own API, not for another service that speaks its protocol.
   const keyPage = (entry === undefined || entry.id === kind ? KEY_PAGES[kind] : undefined) ?? entry?.doc
 
+  /** The model of a preset may not be installed: the server's own list takes its place, once and if it answers. */
+  const offerInstalled = async (id: string, guess: readonly string[]) => {
+    const { providers } = session.workspace
+    const provider = providers.get(id)
+    if (provider === undefined) return
+    const check = await session.modules.adapters.testConnection(provider, key === '' ? null : key).catch(() => null)
+    const installed = check?.ok ? [...(check.models ?? [])].sort() : []
+    const now = providers.get(id)
+    // Whatever the user changed on the provider's screen in the meantime stays.
+    if (installed.length === 0 || now === undefined || now.deletedAt !== undefined || !sameList(modelsOf(now), guess))
+      return
+    // The first of the list is the one a new chat starts with.
+    const first = installedDefault(installed, guess[0]) as string
+    providers.update(id, { models: [first, ...installed.filter((m) => m !== first)], defaultModel: first })
+  }
+
   const create = async () => {
     if (!ready) return
     setBusy(true)
@@ -164,6 +184,7 @@ export function NewProvider() {
           return
         }
       }
+      if (local !== undefined) void offerInstalled(id, models)
       navigate(providerPath(id), { replace: true })
     } finally {
       setBusy(false)
