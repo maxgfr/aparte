@@ -3,12 +3,13 @@
 //! - `list`: every conversation not in the trash, pinned first, then the most recently changed.
 //! - `show <id>`: the active branch, oldest first.
 //! - `export <id> [--output FILE]`: the conversation as JSON Lines in the spirit of pi's session files: a `session`
-//!   line, then one `message` line per message of the whole tree (every branch), each with its `parentId`, its parts
-//!   exactly as stored (provider metadata included) and its metadata. The file is plaintext: written only when asked,
-//!   atomically, 0600.
+//!   line, then one `message` line per message of the whole tree (every branch), each after its parent and with its
+//!   `parentId`, its parts exactly as stored (provider metadata included) and its metadata. The file is plaintext:
+//!   written only when asked, atomically, 0600.
 //!
 //! Continue a conversation in the terminal with `aparte --session <id>`.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -147,7 +148,9 @@ pub fn run(args: Args, ctx: &Ctx) -> anyhow::Result<ExitCode> {
                 "model": c.model, "effort": c.effort, "leaf": c.leaf,
             }))?;
             out.push('\n');
-            for m in ws.messages(&id)? {
+            let messages = ws.messages(&id)?;
+            let links: Vec<_> = messages.iter().map(|m| (m.id.as_str(), m.parent.as_deref())).collect();
+            for m in parents_first(&links).into_iter().map(|i| &messages[i]) {
                 let mut entry = json!({
                     "type": "message", "id": m.id, "parentId": m.parent, "timestamp": time(m.created_at),
                     "message": {"role": m.role, "content": m.parts},
@@ -183,4 +186,55 @@ pub fn run(args: Args, ctx: &Ctx) -> anyhow::Result<ExitCode> {
         }
     }
     Ok(ExitCode::from(exit::OK))
+}
+
+/// The indexes of `(id, parent)` links in their order, but for a parent always before its children: a message and its
+/// answer can share their millisecond, and then only their random ids order them.
+fn parents_first(links: &[(&str, Option<&str>)]) -> Vec<usize> {
+    let at: HashMap<&str, usize> = links.iter().enumerate().map(|(i, (id, _))| (*id, i)).collect();
+    let mut placed = vec![false; links.len()];
+    let mut out = Vec::with_capacity(links.len());
+    for start in 0..links.len() {
+        let mut chain = Vec::new();
+        let mut next = Some(start);
+        // Marked on the way up: a cycle, which a broken shard could hold, ends there.
+        while let Some(i) = next.filter(|&i| !placed[i]) {
+            placed[i] = true;
+            chain.push(i);
+            next = links[i].1.and_then(|parent| at.get(parent).copied());
+        }
+        out.extend(chain.into_iter().rev());
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parents_first;
+
+    #[test]
+    fn a_parent_comes_before_its_children_whatever_their_ids() {
+        // The answer "a" sorts before its question "q" when both have the same time.
+        assert_eq!(parents_first(&[("a", Some("q")), ("q", None)]), [1, 0]);
+        assert_eq!(
+            parents_first(&[("c", Some("b")), ("a", None), ("b", Some("a")), ("d", Some("a"))]),
+            [1, 2, 0, 3]
+        );
+    }
+
+    #[test]
+    fn the_order_is_kept_when_it_is_right_already() {
+        assert_eq!(
+            parents_first(&[("q", None), ("a", Some("q")), ("b", Some("q"))]),
+            [0, 1, 2]
+        );
+    }
+
+    #[test]
+    fn a_missing_parent_or_a_cycle_loses_no_message() {
+        assert_eq!(parents_first(&[("a", Some("gone")), ("b", None)]), [0, 1]);
+        let mut all = parents_first(&[("a", Some("b")), ("b", Some("a")), ("c", Some("c"))]);
+        all.sort_unstable();
+        assert_eq!(all, [0, 1, 2]);
+    }
 }
