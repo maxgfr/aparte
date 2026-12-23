@@ -94,7 +94,7 @@ export type UnlockCredential =
   | {
       readonly kind: 'passphrase'
       readonly passphrase: string
-      /** Emergency Kit text; omitted to use the one this device remembers. */
+      /** Emergency Kit text; omitted (or empty) to use the one this device remembers, if the vault has one. */
       readonly secretKey?: string
       /**
        * Keep the Secret Key typed in on this device, wrapped by the device key, so later unlocks need only the

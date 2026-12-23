@@ -563,6 +563,18 @@ describe('joining a vault over a device vault', () => {
     expect(again.vault.status()).toMatchObject({ state: 'locked', vaultId: stored.vault, protection: 'passphrase' })
   })
 
+  test('a vault made without a Secret Key opens with the field left empty', async () => {
+    const remote = await page(`device-remote-${++dbCount}-${crypto.randomUUID()}`)
+    const { vaultId } = await remote.vault.create({ passphrase: PASS, secretKey: false })
+    const stored = { vault: vaultId, keyslots: await remote.vault.keyslotFiles() }
+    const { vault } = await deviceVault()
+    // What the screens hand over: the text of the field, empty.
+    const access = { kind: 'passphrase', passphrase: PASS, secretKey: '', rememberSecretKey: true } as const
+    await vault.join(stored, { replaceDevice: true, access })
+    await vault.unlock(access)
+    expect(vault.status()).toMatchObject({ state: 'unlocked', vaultId, secretKeyOnDevice: false })
+  })
+
   test('a recovery key proves access too', async () => {
     const { vault } = await deviceVault()
     const stored = await elsewhere()

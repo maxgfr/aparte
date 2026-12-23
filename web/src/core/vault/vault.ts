@@ -1112,7 +1112,9 @@ class VaultImpl implements Vault {
     KS.normalizePassphrase(passphrase).fill(0)
     const needsSecretKey = (slot: Slot) => slot.keyslot.kind === 'passphrase' && slot.keyslot.kdf.secretKey
     let sk: Bytes | null = null
-    if (credential.secretKey !== undefined) sk = await SK.parseSecretKey(credential.secretKey)
+    // An empty field is no Secret Key: a vault may have been made without one.
+    const typed = credential.secretKey?.trim() || undefined
+    if (typed !== undefined) sk = await SK.parseSecretKey(typed)
     else if (slots.some(needsSecretKey)) {
       // A stored copy that no longer unwraps counts as none: the caller then asks for the Secret Key of the kit.
       const stored = await remembered()
