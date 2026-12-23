@@ -11,8 +11,9 @@ const pulse = process.env.E2E_PULSE_SERVER
 // The production build bakes its origin into the Content-Security-Policy (scripts load from `<origin><base>` only),
 // so the build under test is made for the preview origin. E2E_NO_BUILD=1 serves a `dist` built beforehand, which must
 // then have been built with the same VITE_ORIGIN (and `dist-shared` for the second server, with its own).
+// --bypass-lock: Vite allows one preview server per project, and these two are wanted at the same time.
 const serve = (port: number, outDir: string) => {
-  const preview = `bunx vite preview --outDir ${outDir} --port ${port} --strictPort`
+  const preview = `bunx vite preview --outDir ${outDir} --port ${port} --strictPort --bypass-lock`
   return process.env.E2E_NO_BUILD === '1' ? preview : `bunx vite build --outDir ${outDir} && ${preview}`
 }
 
