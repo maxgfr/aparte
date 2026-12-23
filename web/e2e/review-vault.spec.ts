@@ -155,8 +155,12 @@ test('an Emergency Kit left on screen does not stay readable forever', async ({ 
   await createVault(page)
   // The user walks away from the kit. An hour later the recovery key, which opens the vault on its own, is still on
   // screen in an unlocked app: the kit's hold defers the idle lock and the visibility lock indefinitely.
-  await page.clock.fastForward('01:00:00')
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  // The hour goes by ten minutes at a time: in a single jump, an event the page was still handling when the kit
+  // appeared is dated an hour later, and counts as the user being there at the end of it.
+  for (let i = 0; i < 6; i++) {
+    await page.clock.fastForward('10:00')
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  }
   await expect(page.locator('[data-key="recovery-key"]')).toHaveCount(0, { timeout: 5_000 })
 })
 
