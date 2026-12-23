@@ -154,6 +154,35 @@ describe('importers', () => {
     expect(single.leaf).toBe('a')
   })
 
+  test('alternative answers after a merged one stay branches', () => {
+    const node = (key: string, parent: string | null, role: string, createdAt: number) => ({
+      key,
+      parent,
+      role,
+      text: key,
+      createdAt,
+    })
+    const conv = buildTree(
+      [
+        node('u', null, 'user', 1),
+        node('a', 'u', 'assistant', 2),
+        node('b', 'a', 'assistant', 3),
+        node('c', 'b', 'assistant', 4),
+        node('d', 'b', 'assistant', 5),
+        node('e', 'd', 'assistant', 6),
+      ],
+      'c',
+      { title: 'T', createdAt: 0 },
+    )
+    expect(conv.messages.map((m) => [m.key, m.parent, m.text])).toEqual([
+      ['u', null, 'u'],
+      ['a', 'u', 'a\n\nb'],
+      ['c', 'a', 'c'],
+      ['d', 'a', 'd\n\ne'],
+    ])
+    expect(conv.leaf).toBe('c')
+  })
+
   test('parseImport detects the format, reads a zip, refuses anything else', async () => {
     const bytes = utf8(JSON.stringify(await fixture('chatgpt.json')))
     const parsed = await parseImport(bytes)

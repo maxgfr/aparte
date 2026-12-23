@@ -8,7 +8,8 @@
  * - The output lists parents before children (it can be committed in order), every `parent` is a kept message, and
  *   `leaf` is a kept message (or null for an empty conversation).
  * - An assistant message whose kept parent is an assistant message with no other kept child is merged into it (the
- *   text of a tool round on either side of a dropped tool call), so a branch never holds two answers in a row.
+ *   text of a tool round on either side of a dropped tool call). Alternatives stay apart: the kept children of a merged
+ *   message become those of the answer it joined.
  * - A system message that is the only root becomes the conversation's system prompt.
  * - Timestamps are safe integers in milliseconds; a missing one takes its parent's, else the conversation's.
  */
@@ -154,7 +155,8 @@ export function buildTree(
   }
   visit(null, conversation.createdAt)
 
-  // Merge an answer into the answer before it when that one has no other kept child.
+  // Merge an answer into the answer before it when that one has no other kept child. Its own parent is asked, not the
+  // answer that parent was merged into, whose list of children no longer says it.
   const alias = new Map<string, string>()
   const resolve = (key: string): string => {
     let at = key
@@ -163,9 +165,9 @@ export function buildTree(
   }
   const out: Node[] = []
   for (const n of order) {
+    const only = n.parent !== null && children.get(n.parent)?.length === 1
     if (n.parent !== null) n.parent = resolve(n.parent)
     const parent = n.parent === null ? undefined : nodes.get(n.parent)
-    const only = n.parent !== null && (children.get(n.parent)?.length ?? 0) === 1
     if (parent !== undefined && only && parent.role === 'assistant' && n.role === 'assistant') {
       parent.text = `${parent.text}\n\n${n.text}`
       alias.set(n.key, parent.key)
