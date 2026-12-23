@@ -46,7 +46,9 @@ export function UpdateToast() {
             label: t('shell.updateApply'),
             onClick: () => {
               setApplying(true)
-              updates.apply().catch(() => setApplying(false))
+              // Still here once the reload was asked for: it was cancelled, and the offer is made again.
+              const offerAgain = () => setApplying(false)
+              updates.apply().then(offerAgain, offerAgain)
             },
           },
           { label: t('common.later'), onClick: () => setDismissed(true) },

@@ -7,6 +7,9 @@
  * still streaming, an encryption or a write in flight. Such work takes a hold; `apply()` waits until every hold is
  * released before asking the worker to activate (activation alone already swaps the cache the page's lazy chunks
  * come from), and again before reloading.
+ *
+ * The browser may ask before it reloads, and the user may stay on the page: a run ends once the reload is asked for,
+ * and the update is still there to apply. The new worker is in charge by then, so only the reload is left.
  */
 
 export interface UpdateSnapshot {
@@ -57,7 +60,7 @@ export interface UpdateMachine {
   }
 }
 
-type Phase = 'idle' | 'draining' | 'activating' | 'reloading'
+type Phase = 'idle' | 'draining' | 'activating'
 
 export function createUpdateMachine(): UpdateMachine {
   let state: UpdateSnapshot = { needRefresh: false, offlineReady: false, active: false }
@@ -99,7 +102,9 @@ export function createUpdateMachine(): UpdateMachine {
     }
     // Work may have started while the worker activated: the reload waits for it too.
     await idle()
-    phase = 'reloading'
+    phase = 'idle'
+    applying = null
+    activated = true
     driver?.reload()
   }
 

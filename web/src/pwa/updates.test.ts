@@ -122,6 +122,26 @@ test('concurrent applies share one run', async () => {
   expect(calls).toEqual(['skipWaiting', 'reload'])
 })
 
+test('a reload the user cancelled can be asked for again', async () => {
+  const { m, calls } = setup()
+  m.events.waiting()
+  const first = m.updates.apply()
+  await settle()
+  m.events.controlling(true)
+  await first
+  expect(calls).toEqual(['skipWaiting', 'reload'])
+
+  // The page is still here: the update is still offered, and its worker is active already.
+  expect(m.updates.snapshot().needRefresh).toBe(true)
+  const release = m.holdReload('stream')
+  const second = m.updates.apply()
+  await settle()
+  expect(calls).toHaveLength(2)
+  release()
+  await second
+  expect(calls).toEqual(['skipWaiting', 'reload', 'reload'])
+})
+
 test('a newer worker replacing the one being activated is asked to activate too', async () => {
   const { m, calls } = setup()
   m.events.waiting()
