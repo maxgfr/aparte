@@ -137,6 +137,14 @@ function recordViolations(binding: string) {
   )
 }
 
+/**
+ * Whether a refused address is the icon a browser asks for by itself on a page that names none (`move.html`, whose
+ * policy loads nothing). Firefox reports it, or not, depending on when it asks: the page did not.
+ */
+function isBrowserIcon(blockedURI: string): boolean {
+  return /^https?:\/\/[^/]+\/favicon\.ico$/.test(blockedURI)
+}
+
 /** What one test's gates saw, and the expectations it declared. */
 export class Gates {
   readonly violations: Violation[] = []
@@ -239,11 +247,12 @@ export class Gates {
   /** Puts `context` (and every page and frame it opens) under the gates. */
   async watch(context: BrowserContext): Promise<void> {
     await context.exposeBinding(BINDING, (source, v: Omit<Violation, 'frame'>) => {
-      this.violations.push({ ...v, frame: source.frame.url() })
+      if (!isBrowserIcon(v.blockedURI)) this.violations.push({ ...v, frame: source.frame.url() })
     })
     await context.addInitScript(recordViolations, BINDING)
     context.on('console', (m) => {
-      if (m.type() === 'error') this.consoleErrors.push(`${m.page()?.url() ?? 'worker'}: ${m.text()}`)
+      if (m.type() === 'error' && !/Content-Security-Policy: .*\(img-src\) at \S+\/favicon\.ico /.test(m.text()))
+        this.consoleErrors.push(`${m.page()?.url() ?? 'worker'}: ${m.text()}`)
     })
     context.on('weberror', (e) => {
       this.pageErrors.push(`${e.page()?.url() ?? 'worker'}: ${e.error().stack ?? e.error().message}`)

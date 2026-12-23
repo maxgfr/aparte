@@ -166,7 +166,7 @@ const nextCommit = (chat: ChatController, conv: Id) =>
   })
 
 let count = 0
-async function setup(options: { key?: string | null; flushes?: FlushGate } = {}) {
+async function setup(options: { key?: string | null; flushes?: FlushGate; settle?: () => Promise<void> } = {}) {
   const db = await S.openLocalDb({ name: `chat-${++count}-${crypto.randomUUID()}` })
   const store = S.createLocalStore({ db, subkeys, rng: R.cryptoRng() })
   const clock = new FakeClock()
@@ -194,6 +194,7 @@ async function setup(options: { key?: string | null; flushes?: FlushGate } = {})
     blobs,
     rng: R.cryptoRng(),
     clock,
+    ...(options.settle ? { settle: options.settle } : {}),
   }
   const chat: ChatController = CC.createChatController(deps)
   const conv = ws.conversations.create({ model: MODEL, system: 'Be brief.' })
@@ -582,6 +583,39 @@ describe('queue, regenerate and edit', () => {
     await ws.conversations.purge(conv)
     adapter.release()
     expect(await late.question).toBe('cancelled')
+  })
+
+  test('a message queued behind an answer that is cut waits for the page to stay before it is asked', async () => {
+    let stays = () => {}
+    const page = new Promise<void>((resolve) => {
+      stays = resolve
+    })
+    let asked = () => {}
+    const waits = new Promise<void>((resolve) => {
+      asked = resolve
+    })
+    const { adapter, chat, conv } = await setup({
+      settle: () => {
+        asked()
+        return page
+      },
+    })
+    adapter.scripts.push([
+      { type: 'text-delta', id: 't', text: 'Half' },
+      PAUSE,
+      { type: 'error', error: { code: 'truncated', message: 'Load failed', retryable: true } },
+    ])
+    const first = await chat.send(conv, [text('First')])
+    await adapter.paused()
+    const second = await chat.send(conv, [text('Second')])
+    adapter.release()
+    await waits
+    // The page may be going away: nothing is asked for yet.
+    expect(adapter.requests).toHaveLength(1)
+    stays()
+    expect(((await first.done) as Message).status).toBe('error')
+    expect(((await second.done) as Message).status).toBe('done')
+    expect(adapter.requests).toHaveLength(2)
   })
 
   test('stop cancels the queued turns', async () => {

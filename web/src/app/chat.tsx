@@ -140,6 +140,9 @@ type SessionState =
   | { readonly status: 'open'; readonly session: ChatSession }
   | { readonly status: 'failed'; readonly error: unknown }
 
+/** How long a queued message waits behind a cut answer, for a page that is going away to be gone (see `settle`). */
+const LEAVING_MS = 2000
+
 const SessionContext = createContext<SessionState>({ status: 'closed' })
 
 function observableKeys(keys: ProviderKeys): ObservableKeys {
@@ -356,6 +359,7 @@ async function openSession(vault: Vault): Promise<{
     blobs,
     rng,
     clock,
+    settle: () => new Promise((resolve) => setTimeout(resolve, LEAVING_MS)),
     tools: { registry: tools, approvals: workspace.toolApprovals },
   })
   const beam = beamModule.createBeamEngine({

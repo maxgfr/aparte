@@ -178,6 +178,12 @@ export interface ChatDeps {
   readonly rng: Rng
   readonly clock: Clock
   /**
+   * Waited for before a queued message follows an answer that failed. A page being closed or reloaded has its requests
+   * cut first and goes away after: without the wait, the queued message would be asked for (and billed) by a page
+   * nobody sees any more, while the next one gives it back as a draft.
+   */
+  readonly settle?: () => Promise<void>
+  /**
    * The tools turns may declare and run, and the stored approvals. Without it no tool is declared, and a call the
    * model makes anyway gets an error result.
    */

@@ -822,6 +822,7 @@ export function createChatController(deps: ChatDeps): ChatController {
     } catch {
       // A failed save is reported by the workspace's persistence status; the hold must not outlive it.
     }
+    if (committed?.status === 'error' && run.queue.some((p) => p.kind === 'user')) await deps.settle?.()
     const next = advance(run, thread)
     run.release()
     if (failure === null) run.settle.resolve(committed)
