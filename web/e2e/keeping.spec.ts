@@ -354,3 +354,41 @@ test('edits of a character and a lorebook wait for their Save on another screen;
   await page.getByRole('button', { name: roleplay.characterSave, exact: true }).click()
   await expect(page.getByText(roleplay.notSaved)).toHaveCount(0)
 })
+
+test('undoing a delete brings back the edits that were not saved', async ({ page, providers }) => {
+  test.setTimeout(120_000)
+  void providers
+  await createVault(page)
+  for (const { create, label, save, remove, text } of [
+    {
+      create: roleplay.newCharacter,
+      label: roleplay.characterDescription,
+      save: roleplay.characterSave,
+      remove: roleplay.characterDelete,
+      text: 'Keeps the lighthouse.',
+    },
+    {
+      create: roleplay.newLorebook,
+      label: roleplay.lorebookScanDepth,
+      save: roleplay.lorebookSave,
+      remove: roleplay.lorebookDelete,
+      text: '7',
+    },
+  ]) {
+    await go(page, '#/characters')
+    await page.getByRole('button', { name: create, exact: true }).click()
+    const field = page.getByLabel(label, { exact: true })
+    await field.fill(text)
+    const screen = new URL(page.url()).hash
+    await page.getByRole('button', { name: remove, exact: true }).click()
+    await expect(field).toHaveCount(0)
+    // Once the delete itself is written, nothing is left to lose.
+    await expect.poll(() => asksBeforeClosing(page)).toBe(false)
+    await page.getByRole('button', { name: chat.undo, exact: true }).last().click()
+    await go(page, screen)
+    await expect(field).toHaveValue(text)
+    await expect(page.getByText(roleplay.notSaved)).toBeVisible()
+    await page.getByRole('button', { name: save, exact: true }).click()
+    await expect(page.getByText(roleplay.notSaved)).toHaveCount(0)
+  }
+})

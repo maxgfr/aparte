@@ -228,9 +228,15 @@ function Editor({ persona }: { persona: Entity<Persona> }) {
             variant="danger"
             onClick={() => {
               ws.collection('personas').trash(persona.id)
-              settle()
+              const putBack = settle()
               toast(t('roleplay.characterDeleted'), [
-                { label: t('chat.undo'), onClick: () => ws.collection('personas').restore(persona.id) },
+                {
+                  label: t('chat.undo'),
+                  onClick: () => {
+                    putBack()
+                    ws.collection('personas').restore(persona.id)
+                  },
+                },
               ])
               navigate(paths.characters, { replace: true })
             }}

@@ -11,8 +11,8 @@ export interface KeptForm<T> {
   readonly set: (next: T) => void
   /** Edits are not saved yet. */
   readonly dirty: boolean
-  /** Saved or deleted: nothing is kept any more. */
-  readonly settle: () => void
+  /** Saved or deleted: nothing is kept any more. Returns what puts the edits back, for a delete that is undone. */
+  readonly settle: () => () => void
 }
 
 /** The form under `key` as it was left, or `initial()`. */
@@ -29,8 +29,12 @@ export function useKeptForm<T>(key: string, initial: () => T): KeptForm<T> {
       setDirty(true)
     },
     settle() {
+      const edits = kept?.has(key) === true ? { form: kept.get(key) } : null
       kept?.delete(key)
       setDirty(false)
+      return () => {
+        if (edits !== null && kept?.has(key) === false) kept.set(key, edits.form)
+      }
     },
   }
 }

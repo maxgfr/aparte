@@ -289,9 +289,15 @@ function Editor({ book }: { book: Entity<Lorebook> }) {
             variant="danger"
             onClick={() => {
               collection.trash(book.id)
-              settle()
+              const putBack = settle()
               toast(t('roleplay.lorebookDeleted'), [
-                { label: t('chat.undo'), onClick: () => collection.restore(book.id) },
+                {
+                  label: t('chat.undo'),
+                  onClick: () => {
+                    putBack()
+                    collection.restore(book.id)
+                  },
+                },
               ])
               navigate(paths.characters, { replace: true })
             }}
