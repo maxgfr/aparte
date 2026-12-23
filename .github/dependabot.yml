@@ -38,6 +38,15 @@ updates:
       interval: daily
     cooldown:
       default-days: 3
+    ignore:
+      # rmcp 3.16 deletes a stored MCP login that does not name its authorization server, as older versions wrote for
+      # servers whose metadata has no issuer: those users would have to sign in again. Moving past it is a decision.
+      - dependency-name: rmcp
+        versions: ['>=3.16.0']
+      # rustls 0.23.48 deprecates its ring provider in favour of aws-lc, which the CLI leaves out on purpose, and clippy
+      # refuses the deprecated call. Moving past it is a decision on the TLS provider.
+      - dependency-name: rustls
+        versions: ['>=0.23.48']
     groups:
       # The RustCrypto crates share the digest and cipher traits and must move together, majors included.
       rustcrypto:

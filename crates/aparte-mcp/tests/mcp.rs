@@ -295,6 +295,13 @@ async fn oauth_login_stores_encrypted_tokens_that_later_connections_use() {
     let conn = connect(&server, &opts).await.expect("connects with the stored token");
     assert_eq!(conn.tools.len(), 4);
     conn.shutdown().await;
+
+    // A login kept without the name of its authorization server (older versions did not record it) still works.
+    let saved = store.read().expect("read").expect("credentials");
+    store.write(&saved.with_issuer(None)).expect("write");
+    let conn = connect(&server, &opts).await.expect("connects with an older login");
+    assert_eq!(conn.tools.len(), 4);
+    conn.shutdown().await;
     assert!(store.remove().expect("logout"));
     assert!(matches!(
         connect(&server, &opts).await,
