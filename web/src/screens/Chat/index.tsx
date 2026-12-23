@@ -21,6 +21,7 @@ import { chatPath, paths } from '../../app/routes.ts'
 import { useToast } from '../../app/toast.tsx'
 import { useVault } from '../../app/vault.tsx'
 import { mediaOffer } from '../../core/ai/mediaOffer.ts'
+import { draftOf, NEW_CHAT } from '../../core/chat/drafts.ts'
 import type { Effort } from '../../core/contracts/ai.ts'
 import type { StreamState } from '../../core/contracts/chat.ts'
 import { InvalidInputError, InvalidStateError } from '../../core/contracts/crypto.ts'
@@ -502,8 +503,13 @@ function ChatView({ id }: { id: Id | null }) {
         }
         await session.beam.start(target, parts, beamModels)
       } else {
-        const turn = await session.chat.send(target, parts)
-        turn.done.catch(() => undefined)
+        const chat = target
+        const turn = await session.chat.send(chat, parts)
+        turn.done.then(
+          // Null: it waited behind an answer and Stop (or a lock) cancelled it. It was never sent, so it is given back.
+          (answer) => answer === null && session.drafts.giveBack(chat, draftOf(input)),
+          () => undefined,
+        )
       }
       if (created) navigate(chatPath(target), { replace: true })
       follow()
@@ -533,8 +539,10 @@ function ChatView({ id }: { id: Id | null }) {
           const researching = original !== undefined && isResearchMessage(original.parts)
           const branch = parent === null ? [] : tree.path(parent)
           await session.chat.edit(id, messageId, contextRef.current(prepared, branch, researching))
+          return true
         } catch (error) {
           explain(error)
+          return false
         }
       },
       onRegenerate: (messageId) => {
@@ -627,6 +635,10 @@ function ChatView({ id }: { id: Id | null }) {
   const title = conversation?.title || t('chat.untitled')
   const empty = visible.length === 0 && stream === null
   const noModels = choices.length === 0
+  // The branch ends with a question: the page closed, or the device stopped, before its answer was stored.
+  const last = visible.at(-1)
+  const unanswered =
+    last !== undefined && (last.role === 'user' || last.role === 'tool') && !busy && beam === null && !retrieving
 
   return (
     <div className={styles.chat}>
@@ -696,6 +708,14 @@ function ChatView({ id }: { id: Id | null }) {
           </p>
         )}
         {imageTurn !== null && <ImageTurnRow turn={imageTurn} />}
+        {unanswered && (
+          <div className={styles.unanswered} role="status">
+            <p className={styles.footnote}>{t('chat.unanswered')}</p>
+            <Button variant="secondary" onClick={() => actions.onRegenerate?.(last.id)}>
+              {t('chat.answerNow')}
+            </Button>
+          </div>
+        )}
         {research !== null && id !== null && (
           <ResearchProgressPanel progress={research} onStop={() => session?.chat.stop(id)} />
         )}
@@ -709,6 +729,7 @@ function ChatView({ id }: { id: Id | null }) {
       <div className={styles.composerDock} ref={sticky.dock}>
         <QuickRepliesBar disabled={beam?.running === true} onSend={(text) => void onSend([{ type: 'text', text }])} />
         <Composer
+          draftId={id ?? NEW_CHAT}
           modelRef={modelRef}
           model={model}
           onModel={onModel}

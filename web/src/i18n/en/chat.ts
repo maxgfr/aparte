@@ -154,6 +154,8 @@ export const chat = {
   sendFailedNoModel: 'Pick a model first.',
   sendFailedLocking: 'The vault is locking.',
   sendFailed: 'The message could not be sent.',
+  unanswered: 'There is no answer yet.',
+  answerNow: 'Get the answer',
 
   // Model picker
   modelLabel: 'Model',
@@ -241,6 +243,12 @@ export const chat = {
   providerKeySaved: 'Key saved on this device.',
   providerKeyRemove: 'Remove key',
   providerKeyRemoved: 'Key removed from this device.',
+  providerKeyNotRemoved: 'The key could not be removed from this device. Nothing was changed.',
+  providerKeySaveFailed: 'The key could not be saved on this device. Try again.',
+  keyMoveTitle: 'Send the saved key to the new address?',
+  keyMoveBody: 'The key or token on this device was entered for {from}. Keep it only if {to} should receive it too.',
+  keyMoveKeep: 'Keep it and save',
+  keyMoveRemove: 'Remove it and save',
   providerKeyInvalid: 'A key has no spaces or line breaks around it.',
   providerKeyStored: 'A key is stored on this device.',
   providerTest: 'Test connection',
@@ -267,6 +275,9 @@ export const chat = {
   providerMakeDefault: 'Use for new chats',
   providerIsDefault: 'Used for new chats',
   providerDelete: 'Delete provider',
+  providerDeleteTitle: 'Delete this provider?',
+  providerDeleteBody:
+    'Its key is erased from this device and its models can no longer be picked. Your chats stay. This cannot be undone.',
   providerDeleted: 'Provider deleted. Its key was removed from this device.',
   providerNotFound: 'This provider no longer exists.',
   providerUnsupported: 'This build cannot call this kind of provider yet.',

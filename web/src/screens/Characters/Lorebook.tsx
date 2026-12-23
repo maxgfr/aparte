@@ -1,9 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useSession } from '../../app/chat.tsx'
 import { paths } from '../../app/routes.ts'
 import { useToast } from '../../app/toast.tsx'
+import { useKeptForm } from '../../app/unsaved.ts'
 import type { Lorebook, LoreEntry } from '../../core/contracts/extras.ts'
 import type { Entity } from '../../core/contracts/workspace.ts'
 import { useT } from '../../i18n/react.tsx'
@@ -70,7 +71,8 @@ const toForm = (e: LoreEntry): EntryForm => ({
 
 function toEntry(f: EntryForm, index: number): LoreEntry {
   const secondary = words(f.secondary)
-  const order = Number(f.order)
+  // An erased field is not zero: the entry keeps its place in the list.
+  const order = f.order.trim() === '' ? Number.NaN : Number(f.order)
   return {
     triggers: words(f.triggers),
     content: f.content.trim(),
@@ -165,15 +167,31 @@ function EntryEditor({
 
 let entrySeq = 0
 
+interface Form {
+  readonly name: string
+  readonly depth: string
+  readonly budget: string
+  readonly entries: readonly { readonly key: number; readonly form: EntryForm }[]
+}
+
 function Editor({ book }: { book: Entity<Lorebook> }) {
   const t = useT()
   const toast = useToast()
   const session = useSession()
   const [, navigate] = useLocation()
-  const [name, setName] = useState(book.name)
-  const [depth, setDepth] = useState(String(book.scanDepth))
-  const [budget, setBudget] = useState(String(book.budget))
-  const [entries, setEntries] = useState(() => book.entries.map((e) => ({ key: ++entrySeq, form: toForm(e) })))
+  const {
+    form,
+    set: setForm,
+    dirty,
+    settle,
+  } = useKeptForm<Form>(`lorebook:${book.id}`, () => ({
+    name: book.name,
+    depth: String(book.scanDepth),
+    budget: String(book.budget),
+    entries: book.entries.map((e) => ({ key: ++entrySeq, form: toForm(e) })),
+  }))
+  const { name, depth, budget, entries } = form
+  const setEntries = (next: Form['entries']) => setForm({ ...form, entries: next })
   const titleId = useId()
   if (session === null) return null
   const collection = session.workspace.collection('lorebooks')
@@ -185,6 +203,7 @@ function Editor({ book }: { book: Entity<Lorebook> }) {
       budget: positive(budget, book.budget, 100_000),
       entries: entries.map((e, i) => toEntry(e.form, i)).filter((e) => e.content !== ''),
     })
+    settle()
     toast(t('roleplay.lorebookSaved'))
   }
 
@@ -202,7 +221,7 @@ function Editor({ book }: { book: Entity<Lorebook> }) {
             label={t('roleplay.lorebookName')}
             value={name}
             maxLength={200}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
           <Field
             label={t('roleplay.lorebookScanDepth')}
@@ -212,7 +231,7 @@ function Editor({ book }: { book: Entity<Lorebook> }) {
             min={1}
             max={100}
             value={depth}
-            onChange={(e) => setDepth(e.target.value)}
+            onChange={(e) => setForm({ ...form, depth: e.target.value })}
           />
           <Field
             label={t('roleplay.lorebookBudget')}
@@ -221,7 +240,7 @@ function Editor({ book }: { book: Entity<Lorebook> }) {
             inputMode="numeric"
             min={1}
             value={budget}
-            onChange={(e) => setBudget(e.target.value)}
+            onChange={(e) => setForm({ ...form, budget: e.target.value })}
           />
         </div>
         <section className={styles.section} aria-labelledby={titleId}>
@@ -235,8 +254,8 @@ function Editor({ book }: { book: Entity<Lorebook> }) {
                 key={e.key}
                 index={i}
                 entry={e.form}
-                onChange={(form) => setEntries((list) => list.map((x) => (x.key === e.key ? { ...x, form } : x)))}
-                onRemove={() => setEntries((list) => list.filter((x) => x.key !== e.key))}
+                onChange={(edited) => setEntries(entries.map((x) => (x.key === e.key ? { ...x, form: edited } : x)))}
+                onRemove={() => setEntries(entries.filter((x) => x.key !== e.key))}
               />
             ))}
           </ul>
@@ -244,11 +263,11 @@ function Editor({ book }: { book: Entity<Lorebook> }) {
             <Button
               icon={<Plus size={18} strokeWidth={1.75} aria-hidden="true" />}
               onClick={() =>
-                setEntries((list) => [
-                  ...list,
+                setEntries([
+                  ...entries,
                   {
                     key: ++entrySeq,
-                    form: toForm({ triggers: [], content: '', enabled: true, order: list.length }),
+                    form: toForm({ triggers: [], content: '', enabled: true, order: entries.length }),
                   },
                 ])
               }
@@ -257,6 +276,11 @@ function Editor({ book }: { book: Entity<Lorebook> }) {
             </Button>
           </div>
         </section>
+        {dirty && (
+          <p className={styles.muted} role="status">
+            {t('roleplay.notSaved')}
+          </p>
+        )}
         <div className={styles.row}>
           <Button type="submit" variant="primary">
             {t('roleplay.lorebookSave')}
@@ -265,7 +289,10 @@ function Editor({ book }: { book: Entity<Lorebook> }) {
             variant="danger"
             onClick={() => {
               collection.trash(book.id)
-              toast(t('roleplay.lorebookDeleted'))
+              settle()
+              toast(t('roleplay.lorebookDeleted'), [
+                { label: t('chat.undo'), onClick: () => collection.restore(book.id) },
+              ])
               navigate(paths.characters, { replace: true })
             }}
           >

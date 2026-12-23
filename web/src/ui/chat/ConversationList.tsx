@@ -193,7 +193,10 @@ function TrashedActions({
               ws.conversations
                 .purge(id)
                 .then(
-                  () => toast(t('chat.purged')),
+                  () => {
+                    session.drafts.forget(id)
+                    toast(t('chat.purged'))
+                  },
                   // Restored meanwhile (on another device, through sync): it is no longer in the trash.
                   () => undefined,
                 )
@@ -241,7 +244,10 @@ function EmptyTrash({
               for (const c of trashed) {
                 // One restored meanwhile (here or through sync) is no longer in the trash: it is kept.
                 await ws.conversations.purge(c.id).then(
-                  () => purged++,
+                  () => {
+                    session.drafts.forget(c.id)
+                    purged++
+                  },
                   () => undefined,
                 )
               }

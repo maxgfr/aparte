@@ -163,6 +163,8 @@ export const chat = {
   sendFailedNoModel: 'Wählen Sie zuerst ein Modell.',
   sendFailedLocking: 'Der Tresor wird gesperrt.',
   sendFailed: 'Die Nachricht konnte nicht gesendet werden.',
+  unanswered: 'Es gibt noch keine Antwort.',
+  answerNow: 'Antwort holen',
 
   // Model picker
   modelLabel: 'Modell',
@@ -252,6 +254,13 @@ export const chat = {
   providerKeySaved: 'Schlüssel auf diesem Gerät gespeichert.',
   providerKeyRemove: 'Schlüssel entfernen',
   providerKeyRemoved: 'Schlüssel von diesem Gerät entfernt.',
+  providerKeyNotRemoved: 'Der Schlüssel konnte nicht von diesem Gerät entfernt werden. Nichts wurde geändert.',
+  providerKeySaveFailed: 'Der Schlüssel konnte nicht auf diesem Gerät gespeichert werden. Versuchen Sie es erneut.',
+  keyMoveTitle: 'Gespeicherten Schlüssel an die neue Adresse senden?',
+  keyMoveBody:
+    'Der Schlüssel oder das Token auf diesem Gerät wurde für {from} eingegeben. Behalten Sie es nur, wenn {to} es auch erhalten soll.',
+  keyMoveKeep: 'Behalten und speichern',
+  keyMoveRemove: 'Entfernen und speichern',
   providerKeyInvalid: 'Ein Schlüssel hat am Anfang und Ende keine Leerzeichen oder Zeilenumbrüche.',
   providerKeyStored: 'Ein Schlüssel ist auf diesem Gerät gespeichert.',
   providerTest: 'Verbindung testen',
@@ -280,6 +289,9 @@ export const chat = {
   providerMakeDefault: 'Für neue Chats verwenden',
   providerIsDefault: 'Wird für neue Chats verwendet',
   providerDelete: 'Anbieter löschen',
+  providerDeleteTitle: 'Diesen Anbieter löschen?',
+  providerDeleteBody:
+    'Sein Schlüssel wird von diesem Gerät gelöscht, und seine Modelle sind nicht mehr wählbar. Ihre Chats bleiben. Das lässt sich nicht rückgängig machen.',
   providerDeleted: 'Anbieter gelöscht. Sein Schlüssel wurde von diesem Gerät entfernt.',
   providerNotFound: 'Dieser Anbieter existiert nicht mehr.',
   providerUnsupported: 'Diese Version kann diese Art von Anbieter noch nicht aufrufen.',

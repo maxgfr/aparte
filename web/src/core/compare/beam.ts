@@ -148,6 +148,8 @@ export interface BeamEngine {
   /** Forgets the comparison of a conversation once nothing streams (its messages stay). */
   close(conversationId: Id): void
   state(conversationId: Id): BeamState | null
+  /** Whether any conversation has answers streaming. */
+  running(): boolean
   subscribe(fn: (conversationId: Id) => void): () => void
   /** Stops everything and resolves once every answer is committed; for the vault's `onLock`. */
   dispose(): Promise<void>
@@ -740,6 +742,10 @@ export function createBeamEngine(deps: BeamDeps): BeamEngine {
 
     state(conversationId) {
       return beams.get(conversationId)?.snapshot ?? null
+    },
+
+    running() {
+      return [...beams.values()].some((beam) => beam.snapshot?.running === true)
     },
 
     subscribe(fn) {

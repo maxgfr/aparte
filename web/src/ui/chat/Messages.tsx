@@ -32,7 +32,8 @@ const CONTENT = { 'data-message-content': '' } as const
 
 /** What a message row can do; absent handlers hide their buttons. */
 export interface MessageActions {
-  readonly onEdit?: (messageId: Id, parts: readonly Part[]) => Promise<void>
+  /** Resolves true when the new version was taken (its editor then closes). */
+  readonly onEdit?: (messageId: Id, parts: readonly Part[]) => Promise<boolean>
   readonly onRegenerate?: (messageId: Id) => void
   readonly onBranch?: (messageId: Id) => void
   /** Answers the approval a tool call of the current round waits for. */
@@ -203,7 +204,10 @@ function UserMessage({ thread, message, actions }: { thread: Thread; message: Me
             onChange={(e) => setDraft(e.target.value)}
             aria-describedby={`${id}-hint`}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') setEditing(false)
+              if (e.key !== 'Escape' || e.nativeEvent.isComposing) return
+              // Closed, not discarded: Edit shows the text again. Only Cancel drops it.
+              e.preventDefault()
+              setEditing(false)
             }}
           />
           <p id={`${id}-hint`} className={styles.footnote}>
@@ -220,7 +224,8 @@ function UserMessage({ thread, message, actions }: { thread: Thread; message: Me
                 try {
                   // Photos stay with the new version; only the text changes.
                   const parts: Part[] = [...images, { type: 'text', text: draft.trim() }]
-                  await actions.onEdit(message.id, parts)
+                  if (!(await actions.onEdit(message.id, parts))) return
+                  setDraft('')
                   setEditing(false)
                 } finally {
                   setBusy(false)
@@ -229,7 +234,13 @@ function UserMessage({ thread, message, actions }: { thread: Thread; message: Me
             >
               {t('chat.editSend')}
             </Button>
-            <Button variant="plain" onClick={() => setEditing(false)}>
+            <Button
+              variant="plain"
+              onClick={() => {
+                setDraft('')
+                setEditing(false)
+              }}
+            >
               {t('chat.cancel')}
             </Button>
           </div>
@@ -275,7 +286,7 @@ function UserMessage({ thread, message, actions }: { thread: Thread; message: Me
               label={t('chat.edit')}
               disabled={actions.busy}
               onClick={() => {
-                setDraft(text)
+                if (draft.trim() === '') setDraft(text)
                 setEditing(true)
               }}
             />

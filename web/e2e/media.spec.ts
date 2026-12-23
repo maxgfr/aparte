@@ -113,7 +113,8 @@ test('dictation through a provider sends the recording as WAV and fills the fiel
   await expect(composer(page).getByText(media.dictateListeningHold)).toBeVisible()
   await page.waitForTimeout(900)
   await page.mouse.up()
-  await expect(messageBox(page)).toHaveValue(reply, { timeout: 20_000 })
+  // The first dictation was not sent: the new chat still has it, and the second one follows.
+  await expect(messageBox(page)).toHaveValue(`Hello from the microphone. ${reply}`, { timeout: 20_000 })
   expect(transcriptions).toHaveLength(2)
 })
 

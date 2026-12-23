@@ -39,6 +39,7 @@ export const roleplay = {
   characterPreview: 'Prompt système qu’il fournit',
   characterSave: 'Enregistrer',
   characterSaved: 'Personnage enregistré.',
+  notSaved: 'Modifications pas encore enregistrées.',
   characterDelete: 'Supprimer le personnage',
   characterDeleted: 'Personnage déplacé dans la corbeille.',
   characterExport: 'Exporter comme fiche (JSON)',

@@ -18,6 +18,7 @@ import { checkSecret } from '../../core/mcp/secrets.ts'
 import type { Translate } from '../../i18n/index.ts'
 import { useT } from '../../i18n/react.tsx'
 import styles from '../../ui/chat/Chat.module.css'
+import { MoveKeySheet, originOf } from '../../ui/chat/MoveKeySheet.tsx'
 import { AnnotationChips } from '../../ui/chat/Tools.tsx'
 import { Button } from '../../ui/components/Button.tsx'
 import { Field } from '../../ui/components/Field.tsx'
@@ -345,6 +346,7 @@ function EditServer({ server }: { readonly server: McpServerConfig }) {
   const [headerValue, setHeaderValue] = useState('')
   const [version, setVersion] = useState(0)
   const [testing, setTesting] = useState(false)
+  const [asking, setAsking] = useState(false)
   const stored = useStoredCredential(server.id, version)
   useEffect(() => {
     setName(server.name)
@@ -360,6 +362,34 @@ function EditServer({ server }: { readonly server: McpServerConfig }) {
     url !== server.url ||
     transport !== server.transport ||
     auth !== server.auth
+
+  const save = () => {
+    session.workspace.mcp.update(server.id, {
+      ...(name.trim() === '' ? {} : { name: name.trim() }),
+      url,
+      transport,
+      auth,
+    })
+    toast(t('mcp.saved'))
+  }
+
+  /** Saves, unless a credential of this device would then go to another origin than the one it was entered for. */
+  const submit = async () => {
+    if (!changed || problem !== null) return
+    if (auth !== 'none' && originOf(url) !== originOf(server.url)) {
+      const held =
+        mcp === null ||
+        (await mcp.secrets.get(server.id).then(
+          (secret) => secret !== null,
+          () => true,
+        ))
+      if (held) {
+        setAsking(true)
+        return
+      }
+    }
+    save()
+  }
 
   const test = async () => {
     if (mcp === null) return
@@ -455,14 +485,7 @@ function EditServer({ server }: { readonly server: McpServerConfig }) {
         aria-labelledby={`${ids}-settings`}
         onSubmit={(e) => {
           e.preventDefault()
-          if (!changed || problem !== null) return
-          session.workspace.mcp.update(server.id, {
-            ...(name.trim() === '' ? {} : { name: name.trim() }),
-            url,
-            transport,
-            auth,
-          })
-          toast(t('mcp.saved'))
+          void submit()
         }}
       >
         <h2 id={`${ids}-settings`} className={styles.sectionTitle}>
@@ -548,6 +571,17 @@ function EditServer({ server }: { readonly server: McpServerConfig }) {
       >
         {t('mcp.remove')}
       </Button>
+      <MoveKeySheet
+        from={originOf(server.url)}
+        to={asking ? originOf(url) : null}
+        onClose={() => setAsking(false)}
+        onRemove={async () => {
+          if (mcp === null) throw new Error('MCP is not ready')
+          await mcp.secrets.delete(server.id)
+          setVersion((v) => v + 1)
+        }}
+        onSave={save}
+      />
     </Screen>
   )
 }

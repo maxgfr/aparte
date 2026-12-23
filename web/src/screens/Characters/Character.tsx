@@ -1,9 +1,10 @@
 import { Download } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useSession } from '../../app/chat.tsx'
 import { paths } from '../../app/routes.ts'
 import { useToast } from '../../app/toast.tsx'
+import { useKeptForm } from '../../app/unsaved.ts'
 import type { Persona } from '../../core/contracts/extras.ts'
 import type { Entity } from '../../core/contracts/workspace.ts'
 import { systemPromptOf, toCardV2 } from '../../core/roleplay/cards.ts'
@@ -85,7 +86,12 @@ function Editor({ persona }: { persona: Entity<Persona> }) {
   const [, navigate] = useLocation()
   const books = useCollection('lorebooks')
   const selectId = useId()
-  const [form, setForm] = useState<Form>({
+  const {
+    form,
+    set: setForm,
+    dirty,
+    settle,
+  } = useKeptForm<Form>(`persona:${persona.id}`, () => ({
     name: persona.name,
     systemPrompt: persona.systemPrompt,
     description: persona.description ?? '',
@@ -94,10 +100,10 @@ function Editor({ persona }: { persona: Entity<Persona> }) {
     firstMessage: persona.firstMessage ?? '',
     examples: persona.examples ?? '',
     lorebook: persona.lorebook ?? '',
-  })
+  }))
   if (session === null) return null
   const ws = session.workspace
-  const field = (name: keyof Form) => (value: string) => setForm((f) => ({ ...f, [name]: value }))
+  const field = (name: keyof Form) => (value: string) => setForm({ ...form, [name]: value })
   const optional = (value: string) => (value.trim() === '' ? undefined : value.trim())
 
   const save = () => {
@@ -111,6 +117,7 @@ function Editor({ persona }: { persona: Entity<Persona> }) {
       examples: optional(form.examples),
       lorebook: form.lorebook === '' ? undefined : form.lorebook,
     })
+    settle()
     toast(t('roleplay.characterSaved'))
   }
 
@@ -193,6 +200,11 @@ function Editor({ persona }: { persona: Entity<Persona> }) {
               ))}
             </select>
           </div>
+          {dirty && (
+            <p className={styles.muted} role="status">
+              {t('roleplay.notSaved')}
+            </p>
+          )}
           <Button type="submit" variant="primary">
             {t('roleplay.characterSave')}
           </Button>
@@ -209,7 +221,10 @@ function Editor({ persona }: { persona: Entity<Persona> }) {
             variant="danger"
             onClick={() => {
               ws.collection('personas').trash(persona.id)
-              toast(t('roleplay.characterDeleted'))
+              settle()
+              toast(t('roleplay.characterDeleted'), [
+                { label: t('chat.undo'), onClick: () => ws.collection('personas').restore(persona.id) },
+              ])
               navigate(paths.characters, { replace: true })
             }}
           >

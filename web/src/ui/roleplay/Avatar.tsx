@@ -29,5 +29,6 @@ export function downloadText(text: string, name: string, type: string): void {
   a.download = name
   a.rel = 'noopener'
   a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  // Some browsers ask before they start, and read the URL only then.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }

@@ -35,6 +35,7 @@ export const roleplay = {
   characterPreview: 'System prompt it gives',
   characterSave: 'Save',
   characterSaved: 'Character saved.',
+  notSaved: 'Changes not saved yet.',
   characterDelete: 'Delete character',
   characterDeleted: 'Character moved to the trash.',
   characterExport: 'Export as a card (JSON)',

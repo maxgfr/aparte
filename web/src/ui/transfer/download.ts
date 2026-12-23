@@ -1,6 +1,7 @@
 /*
- * Saving a file the app made (an export, a backup) through a temporary object URL, revoked right after: the bytes
- * never reach any storage of the app, only the user's downloads.
+ * Saving a file the app made (an export, a backup) through a temporary object URL: the bytes never reach any storage
+ * of the app, only the user's downloads. The URL is revoked a minute later, because some browsers ask before they
+ * start and read it only then.
  */
 
 /** Saves `content` as `name`. */
@@ -13,7 +14,7 @@ export function saveFile(content: Uint8Array | string, name: string, type: strin
   document.body.append(a)
   a.click()
   a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 /** A file name from a title: letters, digits and dashes, at most 60 characters. */

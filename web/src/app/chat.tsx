@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import type { Catalog } from '../core/ai/catalog.ts'
+import type { Drafts } from '../core/chat/drafts.ts'
 import type { BeamEngine, BeamState } from '../core/compare/beam.ts'
 import type {
   AdaptersModule,
@@ -79,6 +80,9 @@ import { useVault } from './vault.tsx'
  * - Image turns (core/media/imageTurn.ts) hold the vault lock and the PWA reload as streams do, and are stopped and
  *   committed on lock like them. Voice (app/voice.ts) is released on lock: a recording is dropped, speech stops and
  *   the speech worker terminates.
+ * - What is typed in a chat and not sent is kept encrypted on this device (core/chat/drafts.ts). What an edit screen
+ *   holds unsaved stays in memory (`unsaved`) and goes with the lock. While either could be lost, or an answer
+ *   streams, closing the page asks first.
  */
 
 /** The core modules a session uses, loaded together after unlock. */
@@ -113,6 +117,10 @@ export interface ChatSession {
   readonly runtimes: RuntimeFetcher
   /** Images a provider generates into a conversation (contracts/media.ts). */
   readonly images: ImageTurns
+  /** What is typed in the chats and not sent yet, encrypted on this device. */
+  readonly drafts: Drafts
+  /** Forms being edited and not saved, by screen (app/unsaved.ts); in memory only, dropped on lock. */
+  readonly unsaved: Map<string, unknown>
   /** The installed skills and their files (contracts/skills.ts), decrypted on demand. */
   readonly skills: SkillCatalog
   readonly modules: ChatModules
@@ -245,6 +253,7 @@ async function openSession(vault: Vault): Promise<{
     skillStore,
     skillToolModule,
     researchModule,
+    draftsModule,
   ] = await Promise.all([
     import('../core/workspace/workspace.ts'),
     import('../core/workspace/lifecycle.ts'),
@@ -274,6 +283,7 @@ async function openSession(vault: Vault): Promise<{
     import('../core/skills/store.ts'),
     import('../core/skills/tool.ts'),
     import('./research.ts'),
+    import('../core/chat/drafts.ts'),
   ])
   const store = vault.localStore()
   const subkeys = vault.subkeys()
@@ -377,6 +387,9 @@ async function openSession(vault: Vault): Promise<{
     clock,
   })
 
+  const drafts = draftsModule.createDrafts({ store, holdLock: (reason: string) => vault.holdLock(reason) })
+  const unsaved = new Map<string, unknown>()
+
   const urls = new Map<string, Promise<string | null>>()
   const blobUrl = (blob: string, mediaType: string): Promise<string | null> => {
     const key = `${blob}|${mediaType}`
@@ -424,8 +437,11 @@ async function openSession(vault: Vault): Promise<{
   const close = async () => {
     if (closed) return
     closed = true
+    drafts.detach()
     try {
       await Promise.all([chat.dispose(), beam.dispose(), images.dispose()])
+      // The queued messages the lock cancelled are given back to their chats' drafts.
+      await drafts.flush()
       await mcp.dispose().catch(() => undefined)
     } finally {
       // The model workers hold the conversation in memory (its prompt, its cache on the GPU): they go with the lock.
@@ -439,6 +455,7 @@ async function openSession(vault: Vault): Promise<{
       unbind()
       workspace.close()
       parts.clear()
+      unsaved.clear()
       for (const url of urls.values())
         url.then(
           (u) => u !== null && URL.revokeObjectURL(u),
@@ -460,6 +477,8 @@ async function openSession(vault: Vault): Promise<{
     knowledge,
     runtimes,
     images,
+    drafts,
+    unsaved,
     skills,
     modules,
     catalog,
@@ -523,6 +542,18 @@ async function openSession(vault: Vault): Promise<{
   return { session, close, watchCatalog }
 }
 
+/** Closing the page now would lose something: an answer or an image being made, a write, or what was typed. */
+function wouldLose(session: ChatSession): boolean {
+  if (session.chat.streaming().length > 0 || session.images.running().length > 0) return true
+  if (session.beam.running() || session.drafts.atRisk() || session.unsaved.size > 0) return true
+  try {
+    return session.workspace.persistence().unsaved > 0
+  } catch {
+    // Closed by a lock: nothing is left to save.
+    return false
+  }
+}
+
 /** Opens the chat session whenever the vault is unlocked and closes it on lock. */
 export function ChatProvider({ children }: { readonly children: ReactNode }) {
   const { vault, status } = useVault()
@@ -567,6 +598,17 @@ export function ChatProvider({ children }: { readonly children: ReactNode }) {
       void close?.()
     }
   }, [open, vault])
+
+  // Closing or reloading the page while something would be lost: the browser asks first.
+  const session = state.status === 'open' ? state.session : null
+  useEffect(() => {
+    if (session === null) return
+    const warn = (e: BeforeUnloadEvent) => {
+      if (wouldLose(session)) e.preventDefault()
+    }
+    addEventListener('beforeunload', warn)
+    return () => removeEventListener('beforeunload', warn)
+  }, [session])
 
   return <SessionContext.Provider value={state}>{children}</SessionContext.Provider>
 }

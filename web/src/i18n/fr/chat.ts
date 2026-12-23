@@ -164,6 +164,8 @@ export const chat = {
   sendFailedNoModel: 'Choisissez d’abord un modèle.',
   sendFailedLocking: 'Le coffre est en cours de verrouillage.',
   sendFailed: 'Le message n’a pas pu être envoyé.',
+  unanswered: 'Il n’y a pas encore de réponse.',
+  answerNow: 'Obtenir la réponse',
 
   // Model picker
   modelLabel: 'Modèle',
@@ -254,6 +256,13 @@ export const chat = {
   providerKeySaved: 'Clé enregistrée sur cet appareil.',
   providerKeyRemove: 'Supprimer la clé',
   providerKeyRemoved: 'Clé supprimée de cet appareil.',
+  providerKeyNotRemoved: 'La clé n’a pas pu être supprimée de cet appareil. Rien n’a été modifié.',
+  providerKeySaveFailed: 'La clé n’a pas pu être enregistrée sur cet appareil. Réessayez.',
+  keyMoveTitle: 'Envoyer la clé enregistrée à la nouvelle adresse ?',
+  keyMoveBody:
+    'La clé ou le jeton de cet appareil a été saisi pour {from}. Gardez-le seulement si {to} doit aussi le recevoir.',
+  keyMoveKeep: 'Garder et enregistrer',
+  keyMoveRemove: 'Supprimer et enregistrer',
   providerKeyInvalid: 'Une clé ne doit pas commencer ni se terminer par un espace ou un saut de ligne.',
   providerKeyStored: 'Une clé est enregistrée sur cet appareil.',
   providerTest: 'Tester la connexion',
@@ -281,6 +290,9 @@ export const chat = {
   providerMakeDefault: 'Utiliser pour les nouvelles conversations',
   providerIsDefault: 'Utilisé pour les nouvelles conversations',
   providerDelete: 'Supprimer le fournisseur',
+  providerDeleteTitle: 'Supprimer ce fournisseur ?',
+  providerDeleteBody:
+    'Sa clé est effacée de cet appareil et ses modèles ne peuvent plus être choisis. Vos conversations restent. Cette action est irréversible.',
   providerDeleted: 'Fournisseur supprimé. Sa clé a été retirée de cet appareil.',
   providerNotFound: 'Ce fournisseur n’existe plus.',
   providerUnsupported: 'Cette version ne peut pas encore appeler ce type de fournisseur.',

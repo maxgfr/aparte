@@ -39,6 +39,7 @@ export const roleplay = {
   characterPreview: 'Daraus entstehender Systemprompt',
   characterSave: 'Speichern',
   characterSaved: 'Figur gespeichert.',
+  notSaved: 'Änderungen noch nicht gespeichert.',
   characterDelete: 'Figur löschen',
   characterDeleted: 'Figur in den Papierkorb verschoben.',
   characterExport: 'Als Karte exportieren (JSON)',

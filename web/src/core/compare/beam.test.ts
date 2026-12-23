@@ -113,6 +113,18 @@ async function context(adapter: ByModelAdapter) {
 const text = (t: string): Part[] => [{ type: 'text', text: t }]
 
 describe('Beam', () => {
+  test('says whether answers are streaming in any conversation', async () => {
+    const adapter = new ByModelAdapter({}, new Set(['model-b']))
+    const { engine, conversation } = await context(adapter)
+    expect(engine.running()).toBe(false)
+    await engine.start(conversation, text('Hello'), [A, B])
+    expect(engine.running()).toBe(true)
+    await eventually(() => adapter.gates.has('model-b'))
+    adapter.gates.get('model-b')?.()
+    await eventually(() => !engine.running())
+    await engine.dispose()
+  })
+
   test('one user message, one committed sibling answer per model, requested like a regeneration', async () => {
     const adapter = new ByModelAdapter({
       'model-a': [

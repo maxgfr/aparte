@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { useSession } from '../../app/chat.tsx'
 import { takeSharedDraft } from '../../app/inbox.tsx'
+import { type Draft, joinText } from '../../core/chat/drafts.ts'
 import type { Effort, ModelDescriptor } from '../../core/contracts/ai.ts'
 import type { ModelRef, Part } from '../../core/contracts/workspace.ts'
 import { useT } from '../../i18n/react.tsx'
@@ -24,6 +25,8 @@ import { EffortSelect, ModelPicker } from './ModelPicker.tsx'
 import { SystemPromptButton } from './SystemPrompt.tsx'
 
 export interface ComposerProps {
+  /** Whose draft the field holds: the chat's id, or `NEW_CHAT` (core/chat/drafts.ts). */
+  readonly draftId: string
   readonly modelRef: ModelRef | null
   readonly model: ModelDescriptor | null
   readonly onModel: (ref: ModelRef) => void
@@ -86,16 +89,31 @@ function useAutoGrow(value: string) {
 
 let attachmentSeq = 0
 
+/** The message parts of the photos that are ready. */
+const partsOf = (list: readonly Attachment[]) => list.flatMap((a) => (a.status === 'ready' ? [a.part] : []))
+
+/** `text` without the message just sent: what was typed, dictated or given back meanwhile stays. */
+function without(text: string, sent: string): string {
+  const at = text.lastIndexOf(sent)
+  return at < 0 ? text : (text.slice(0, at) + text.slice(at + sent.length)).trim()
+}
+
 /**
  * The message field with its toolbar: photos, model, effort, system prompt, dictation, and Send or Stop; or, in image
  * mode, the prompt of an image and its image model.
  */
 export function Composer(props: ComposerProps) {
-  const { model, queued, onSend, image } = props
+  const { draftId, model, queued, onSend, image } = props
   const t = useT()
   const session = useSession()
   const id = useId()
-  const [text, setText] = useState('')
+  const [text, setShownText] = useState('')
+  // The text now, for what ends after the render it started in (a send, a photo restored).
+  const typed = useRef('')
+  const setText = (next: (current: string) => string) => {
+    typed.current = next(typed.current)
+    setShownText(typed.current)
+  }
   const [attachments, setAttachments] = useState<readonly Attachment[]>([])
   const [dragging, setDragging] = useState(false)
   const [sending, setSending] = useState(false)
@@ -117,6 +135,46 @@ export function Composer(props: ComposerProps) {
       urls.clear()
     }
   }, [])
+
+  // The stored draft comes back before what was typed meanwhile, and so does a message that was not sent after all.
+  const [loaded, setLoaded] = useState(false)
+  const bring = useRef<(draft: Draft) => Promise<void>>(async () => undefined)
+  bring.current = async (draft) => {
+    const photos = await Promise.all(
+      draft.photos.map(async (part): Promise<Attachment | null> => {
+        const preview = (await session?.blobUrl(part.blob, part.mediaType).catch(() => null)) ?? null
+        if (preview === null) return null
+        return { key: `a${++attachmentSeq}`, status: 'ready', name: part.name ?? '', part, preview }
+      }),
+    )
+    setText((current) => joinText(draft.text, current))
+    const readable = photos.filter((p) => p !== null)
+    if (readable.length > 0) setAttachments((list) => [...readable, ...list])
+  }
+  const drafts = session?.drafts
+  useEffect(() => {
+    if (drafts === undefined) return
+    let live = true
+    drafts
+      .load(draftId)
+      .then(async (draft) => {
+        if (!live) return
+        await bring.current(draft)
+        if (live) setLoaded(true)
+      })
+      // Unreadable now: nothing is saved over it.
+      .catch(() => undefined)
+    const unsubscribe = drafts.onGivenBack(draftId, (draft) => void bring.current(draft))
+    return () => {
+      live = false
+      unsubscribe()
+    }
+  }, [drafts, draftId])
+  const latest = useRef({ attachments, loaded })
+  latest.current = { attachments, loaded }
+  useEffect(() => {
+    if (loaded) drafts?.save(draftId, { text, photos: partsOf(attachments) })
+  }, [drafts, draftId, loaded, text, attachments])
 
   const add = (files: readonly File[]) => {
     if (session === null || files.length === 0) return
@@ -140,10 +198,7 @@ export function Composer(props: ComposerProps) {
   const remove = (key: string) => {
     setAttachments((list) => {
       const gone = list.find((a) => a.key === key)
-      if (gone?.status === 'ready') {
-        URL.revokeObjectURL(gone.preview)
-        previews.current.delete(gone.preview)
-      }
+      if (gone?.status === 'ready' && previews.current.delete(gone.preview)) URL.revokeObjectURL(gone.preview)
       return list.filter((a) => a.key !== key)
     })
   }
@@ -155,7 +210,7 @@ export function Composer(props: ComposerProps) {
     draftTaken.current = true
     const draft = takeSharedDraft()
     if (draft === null) return
-    if (draft.text !== '') setText(draft.text)
+    if (draft.text !== '') setText((current) => joinText(current, draft.text))
     add(draft.files)
   })
 
@@ -166,11 +221,25 @@ export function Composer(props: ComposerProps) {
     ? text.trim() !== '' && !sending && !image.busy && image.model !== null
     : hasContent && !preparing && !sending && model !== null
 
+  /** What was sent leaves the field and its draft. A new chat's composer is gone by now: its draft is saved here. */
+  const taken = (sent: string, photos: readonly Extract<Attachment, { status: 'ready' }>[]) => {
+    setText((current) => without(current, sent))
+    for (const a of photos) {
+      if (!previews.current.delete(a.preview)) continue
+      URL.revokeObjectURL(a.preview)
+    }
+    const keys = new Set(photos.map((a) => a.key))
+    setAttachments((list) => list.filter((a) => !keys.has(a.key)))
+    if (!latest.current.loaded) return
+    const left = latest.current.attachments.filter((a) => !keys.has(a.key))
+    drafts?.save(draftId, { text: typed.current, photos: partsOf(left) })
+  }
+
   const create = async () => {
     if (!creating || !canSend) return
     setSending(true)
     try {
-      if (await image.onCreate(text.trim())) setText('')
+      if (await image.onCreate(text.trim())) taken(text, [])
     } finally {
       setSending(false)
       field.current?.focus()
@@ -188,14 +257,7 @@ export function Composer(props: ComposerProps) {
     if (text.trim() !== '') parts.push({ type: 'text', text: text.trim() })
     setSending(true)
     try {
-      if (await onSend(parts)) {
-        setText('')
-        for (const a of ready) {
-          URL.revokeObjectURL(a.preview)
-          previews.current.delete(a.preview)
-        }
-        setAttachments((list) => list.filter((a) => a.status !== 'ready'))
-      }
+      if (await onSend(parts)) taken(text, ready)
     } finally {
       setSending(false)
       field.current?.focus()
@@ -308,7 +370,7 @@ export function Composer(props: ComposerProps) {
                 ? t('chat.composerPlaceholderNoModel')
                 : t('chat.composerPlaceholder')
           }
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => setText(() => e.target.value)}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           enterKeyHint="send"

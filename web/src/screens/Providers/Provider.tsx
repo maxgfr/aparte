@@ -26,10 +26,12 @@ import { DEFAULT_BASE_URLS } from '../../core/ai/providers.ts'
 import type { ConnectionCheck, ProviderConfig } from '../../core/contracts/ai.ts'
 import { useT } from '../../i18n/react.tsx'
 import styles from '../../ui/chat/Chat.module.css'
+import { MoveKeySheet, originOf } from '../../ui/chat/MoveKeySheet.tsx'
 import { Button } from '../../ui/components/Button.tsx'
 import { Field } from '../../ui/components/Field.tsx'
 import { IconButton } from '../../ui/components/IconButton.tsx'
 import { ListGroup, ListRow } from '../../ui/components/List.tsx'
+import { Sheet } from '../../ui/components/Sheet.tsx'
 import { Screen } from '../../ui/shell/Screen.tsx'
 import { CatalogModels, ReachNotice } from './CatalogInfo.tsx'
 import { ChromeAiStatus, deviceServiceName, NewDeviceProvider, ServerDiagnosis, WebllmModels } from './Local.tsx'
@@ -45,9 +47,13 @@ function keyProblem(key: string): boolean {
   return key === '' || key.trim() !== key || /\p{Cc}/u.test(key)
 }
 
+function addressOf(provider: Pick<ProviderConfig, 'kind' | 'baseUrl'>): string {
+  return provider.baseUrl ?? DEFAULT_BASE_URLS[provider.kind] ?? ''
+}
+
 /** The host a key is sent to, for the hint under the key field. */
 function hostOf(provider: Pick<ProviderConfig, 'kind' | 'baseUrl'>): string {
-  const url = provider.baseUrl ?? DEFAULT_BASE_URLS[provider.kind] ?? ''
+  const url = addressOf(provider)
   try {
     return new URL(url).host
   } catch {
@@ -83,6 +89,7 @@ function useBaseUrlError(value: string): string | undefined {
 /** Creating a provider (`/providers/new?catalog=…`, `?local=…` or `?custom`). */
 export function NewProvider() {
   const t = useT()
+  const toast = useToast()
   const session = useSession()
   const [, navigate] = useLocation()
   const source = providerSourceOf(useSearch())
@@ -147,7 +154,16 @@ export function NewProvider() {
         ...(proxied && normalized !== null ? { baseUrl: normalized } : {}),
         ...(models.length === 0 ? {} : { models, defaultModel: models[0] as string }),
       })
-      if (key !== '') await session.keys.set(id, key)
+      if (key !== '') {
+        try {
+          await session.keys.set(id, key)
+        } catch {
+          // The form stays as typed, to try again: no provider is left behind without its key.
+          session.workspace.providers.trash(id)
+          toast(t('chat.providerKeySaveFailed'))
+          return
+        }
+      }
       navigate(providerPath(id), { replace: true })
     } finally {
       setBusy(false)
@@ -252,6 +268,9 @@ export function EditProvider({ id }: { id: string }) {
   const [newModel, setNewModel] = useState('')
   const [testing, setTesting] = useState<'test' | 'refresh' | null>(null)
   const [result, setResult] = useState<string | null>(null)
+  // The settings to save once the user said what becomes of the stored key (its new address is another origin).
+  const [moving, setMoving] = useState<{ readonly label?: string; readonly baseUrl: string } | null>(null)
+  const [deleting, setDeleting] = useState(false)
   useEffect(() => {
     setLabel(provider?.label ?? '')
     setBaseUrl(provider?.baseUrl ?? '')
@@ -321,7 +340,14 @@ export function EditProvider({ id }: { id: string }) {
           if (label.trim() !== '' && label.trim() !== provider.label) patch.label = label.trim()
           const normalized = editable ? normalizeBaseUrl(baseUrl) : null
           if (normalized !== null && normalized !== provider.baseUrl) patch.baseUrl = normalized
-          if (Object.keys(patch).length > 0) update(patch)
+          if (Object.keys(patch).length === 0) return
+          const to = patch.baseUrl
+          // A provider still at an address no browser can call moves to the user's proxy, which is what its key is for.
+          const toProxy = entry !== undefined && needsProxy(entry, provider)
+          const keyHere = !onDevice && (keyed === null || hasKey)
+          if (to !== undefined && keyHere && !toProxy && originOf(to) !== originOf(addressOf(provider)))
+            setMoving({ ...patch, baseUrl: to })
+          else update(patch)
         }}
       >
         <Field label={t('chat.providerName')} value={label} onChange={(e) => setLabel(e.target.value)} />
@@ -357,7 +383,12 @@ export function EditProvider({ id }: { id: string }) {
           onSubmit={async (e) => {
             e.preventDefault()
             if (key === '' || keyError !== undefined) return
-            await session.keys.set(provider.id, key)
+            try {
+              await session.keys.set(provider.id, key)
+            } catch {
+              toast(t('chat.providerKeySaveFailed'))
+              return
+            }
             setKey('')
             toast(t('chat.providerKeySaved'))
           }}
@@ -385,8 +416,10 @@ export function EditProvider({ id }: { id: string }) {
               <Button
                 variant="plain"
                 onClick={async () => {
-                  await session.keys.delete(provider.id)
-                  toast(t('chat.providerKeyRemoved'))
+                  await session.keys.delete(provider.id).then(
+                    () => toast(t('chat.providerKeyRemoved')),
+                    () => toast(t('chat.providerKeyNotRemoved')),
+                  )
                 }}
               >
                 {t('chat.providerKeyRemove')}
@@ -496,15 +529,49 @@ export function EditProvider({ id }: { id: string }) {
       <Button
         variant="danger"
         icon={<Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />}
-        onClick={async () => {
-          await session.keys.delete(provider.id).catch(() => undefined)
-          session.workspace.providers.trash(provider.id)
-          toast(t('chat.providerDeleted'))
-          navigate(paths.providers, { replace: true })
-        }}
+        onClick={() => setDeleting(true)}
       >
         {t('chat.providerDelete')}
       </Button>
+
+      <MoveKeySheet
+        from={originOf(addressOf(provider))}
+        to={moving === null ? null : originOf(moving.baseUrl)}
+        onClose={() => setMoving(null)}
+        onRemove={async () => {
+          await session.keys.delete(provider.id)
+          toast(t('chat.providerKeyRemoved'))
+        }}
+        onSave={() => {
+          if (moving !== null) update(moving)
+        }}
+      />
+      <Sheet open={deleting} title={t('chat.providerDeleteTitle')} onClose={() => setDeleting(false)}>
+        <div className={styles.actionsSheet}>
+          <p className={styles.muted}>{t('chat.providerDeleteBody')}</p>
+          <div className={styles.sheetActions}>
+            <Button
+              variant="danger"
+              onClick={async () => {
+                try {
+                  await session.keys.delete(provider.id)
+                } catch {
+                  toast(t('chat.providerKeyNotRemoved'))
+                  return
+                }
+                session.workspace.providers.trash(provider.id)
+                toast(t('chat.providerDeleted'))
+                navigate(paths.providers, { replace: true })
+              }}
+            >
+              {t('chat.providerDelete')}
+            </Button>
+            <Button variant="plain" onClick={() => setDeleting(false)}>
+              {t('chat.cancel')}
+            </Button>
+          </div>
+        </div>
+      </Sheet>
     </Screen>
   )
 }
@@ -514,6 +581,7 @@ export default function ProviderScreen({ params }: { params?: { id?: string } })
   const t = useT()
   const { status } = useVault()
   const state = useSessionState()
+  const search = useSearch()
   if (status.state === 'absent') return <Redirect to={paths.home} replace />
   if (state.status !== 'open') {
     return (
@@ -525,5 +593,6 @@ export default function ProviderScreen({ params }: { params?: { id?: string } })
     )
   }
   const id = params?.id === undefined ? 'new' : decodeURIComponent(params.id)
-  return id === 'new' ? <NewProvider /> : <EditProvider key={id} id={id} />
+  // One form per provider: a key typed for one is not there for the next one picked.
+  return id === 'new' ? <NewProvider key={search} /> : <EditProvider key={id} id={id} />
 }

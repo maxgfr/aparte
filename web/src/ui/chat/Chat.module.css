@@ -780,6 +780,20 @@
   gap: var(--space-3);
 }
 
+/* An address has no space to wrap at. */
+.keyMoveBody {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-footnote);
+  overflow-wrap: anywhere;
+}
+
+.unanswered {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
 /* A form's own buttons keep their size; only fields take the full width. */
 .form > button,
 .actionsSheet > button {
