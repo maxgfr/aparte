@@ -85,7 +85,7 @@ function Editor({ persona }: { persona: Entity<Persona> }) {
   const session = useSession()
   const [, navigate] = useLocation()
   const books = useCollection('lorebooks')
-  const selectId = useId()
+  const lorebookName = useId()
   const {
     form,
     set: setForm,
@@ -182,24 +182,31 @@ function Editor({ persona }: { persona: Entity<Persona> }) {
             rows={3}
             onChange={field('systemPrompt')}
           />
-          <div className={styles.field}>
-            <label htmlFor={selectId} className={styles.label}>
-              {t('roleplay.characterLorebook')}
+          {/* Radio rows rather than a native <select>: WebKit builds a select's menu with inline styles, which the
+              strict policy (`style-src-attr 'none'`) refuses and reports. */}
+          <fieldset className={styles.choices}>
+            <legend>{t('roleplay.characterLorebook')}</legend>
+            <label className={styles.choice}>
+              <input
+                type="radio"
+                name={lorebookName}
+                checked={!books.some((b) => b.id === form.lorebook)}
+                onChange={() => field('lorebook')('')}
+              />
+              {t('roleplay.characterNoLorebook')}
             </label>
-            <select
-              id={selectId}
-              className={styles.select}
-              value={form.lorebook}
-              onChange={(e) => field('lorebook')(e.target.value)}
-            >
-              <option value="">{t('roleplay.characterNoLorebook')}</option>
-              {books.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
+            {books.map((b) => (
+              <label key={b.id} className={styles.choice}>
+                <input
+                  type="radio"
+                  name={lorebookName}
+                  checked={form.lorebook === b.id}
+                  onChange={() => field('lorebook')(b.id)}
+                />
+                {b.name}
+              </label>
+            ))}
+          </fieldset>
           {dirty && (
             <p className={styles.muted} role="status">
               {t('roleplay.notSaved')}
