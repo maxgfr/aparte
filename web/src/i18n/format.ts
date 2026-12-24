@@ -16,11 +16,11 @@ export function formatPercent(locale: Locale, ratio: number): string {
   return new Intl.NumberFormat(intlTag(locale), { style: 'percent', maximumFractionDigits: 1 }).format(ratio)
 }
 
-/** Decimal bytes, as the OS shows storage: "968 MB", "2.4 GB". Show it inside a catalog string. */
+/** Decimal bytes, as the OS shows storage: "2.4 kB", "968 MB", "2.4 GB". Show it inside a catalog string. */
 export function formatBytes(locale: Locale, n: number): string {
-  const mb = n / 1_000_000
-  const unit = mb >= 1000 ? 'gigabyte' : 'megabyte'
-  const value = unit === 'gigabyte' ? mb / 1000 : mb
+  const [unit, size] =
+    n >= 1e9 ? (['gigabyte', 1e9] as const) : n >= 1e6 ? (['megabyte', 1e6] as const) : (['kilobyte', 1e3] as const)
+  const value = n / size
   return new Intl.NumberFormat(intlTag(locale), {
     style: 'unit',
     unit,

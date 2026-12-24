@@ -161,6 +161,7 @@ describe('regional formats', () => {
 
 describe('format', () => {
   test('bytes, relative time, durations', () => {
+    expect(formatBytes('en', 2_400)).toBe('2.4 kB')
     expect(formatBytes('en', 968_000_000)).toBe('968 MB')
     expect(formatBytes('en', 2_400_000_000)).toBe('2.4 GB')
     expect(formatRelative('en', 3 * 86400_000, 0)).toBe('in 3 days')
