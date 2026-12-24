@@ -3,7 +3,7 @@
  * subkey bytes, so names.ts is pinned to the spec rather than to itself.
  */
 import { describe, expect, test } from 'bun:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import {
   type BytesModule,
   type DocId,

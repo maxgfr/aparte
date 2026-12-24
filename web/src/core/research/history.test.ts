@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import type { ResearchSource } from '../contracts/research.ts'
 import type { Message, Part } from '../contracts/workspace.ts'
 import { researchHistory, researchProgress, researchTurn, sourceBlock, sourceBlocks, urlsIn } from './history.ts'

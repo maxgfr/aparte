@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { RemoteError } from '../contracts/sync.ts'
 import { seededRng } from '../crypto/rng.ts'
 import { FakeClock, msg } from '../workspace/testkit.ts'

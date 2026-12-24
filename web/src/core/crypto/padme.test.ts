@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import type { PadmeModule } from '../contracts/crypto.ts'
 import * as padmeImpl from './padme.ts'
 
