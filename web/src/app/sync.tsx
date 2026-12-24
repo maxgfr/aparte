@@ -428,13 +428,8 @@ export function SyncProvider({ children }: { readonly children: ReactNode }) {
       async importArchive(bytes) {
         if (runtime === null) throw new Error('Sync is not open')
         const entries = await runtime.providers.readZip(bytes)
-        const archive = runtime.providers.zipStore(entries, `zip:import:${Date.now()}`)
-        runtime.engine.addDestination(archive, 'archive', { transient: true })
-        try {
-          await runtime.engine.round(archive.id)
-        } finally {
-          runtime.engine.removeDestination(archive.id)
-        }
+        const { importArchive, zipStore } = runtime.providers
+        await importArchive(runtime.engine, zipStore(entries, `zip:import:${Date.now()}`))
       },
       corsRule(origin) {
         return runtime === null ? null : runtime.providers.corsRule(origin)

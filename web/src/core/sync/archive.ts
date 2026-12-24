@@ -7,6 +7,7 @@
  */
 import type { Bytes } from '../contracts/crypto.ts'
 import type { SyncEngineImpl } from './engine.ts'
+import { readStoredVault } from './join.ts'
 import type { ZipStore } from './providers/zip.ts'
 
 export interface ExportedArchive {
@@ -26,6 +27,20 @@ export async function exportArchive(
   try {
     const { deferred } = await engine.round(archive.id)
     return { bytes: archive.toBytes(), count: archive.size, omitted: deferred }
+  } finally {
+    engine.removeDestination(archive.id)
+  }
+}
+
+/** Merges the vault `archive` holds into this one; rejects a file that holds none, such as another app's export. */
+export async function importArchive(
+  engine: Pick<SyncEngineImpl, 'addDestination' | 'removeDestination' | 'round'>,
+  archive: ZipStore,
+): Promise<void> {
+  await readStoredVault(archive)
+  engine.addDestination(archive, 'archive', { transient: true })
+  try {
+    await engine.round(archive.id)
   } finally {
     engine.removeDestination(archive.id)
   }

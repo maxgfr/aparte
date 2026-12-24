@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { utf8 } from '../crypto/bytes.ts'
 import { msg } from '../workspace/testkit.ts'
-import { exportArchive } from './archive.ts'
+import { exportArchive, importArchive } from './archive.ts'
 import { MemoryBucket } from './providers/memory.ts'
 import { readZip, zipStore } from './providers/zip.ts'
 import { device, indexJson, newId, noise } from './testkit.ts'
@@ -69,10 +70,19 @@ describe('the vault as one archive', () => {
     const { bytes } = await exportArchive(joined.engine, zipStore(new Map(), 'zip:joined'))
 
     const archive = zipStore(await readZip(bytes), 'zip:import')
-    behind.engine.addDestination(archive, 'archive', { transient: true })
-    await behind.engine.round(archive.id)
+    await importArchive(behind.engine, archive)
     expect(await indexJson(behind.ws)).toEqual(await indexJson(a.ws))
     await behind.reload()
     expect(await indexJson(behind.ws)).toEqual(await indexJson(a.ws))
+  })
+
+  test('a zip that holds no vault is refused, not merged as an empty one', async () => {
+    const { a } = await withoutAChunk()
+    const other = zipStore(new Map([['conversations.json', utf8('[]')]]), 'zip:other')
+    await expect(importArchive(a.engine, other)).rejects.toThrow('something other than an aparte/1 vault')
+    expect(a.engine.destinations()).toEqual(['memory'])
+    const { bytes } = await exportArchive(a.engine, zipStore(new Map(), 'zip:own'))
+    await importArchive(a.engine, zipStore(await readZip(bytes), 'zip:back'))
+    expect(a.engine.destinations()).toEqual(['memory'])
   })
 })
