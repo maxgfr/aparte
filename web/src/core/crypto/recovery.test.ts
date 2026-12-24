@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { type BytesModule, InvalidInputError, type RecoveryModule, type RngModule } from '../contracts/crypto.ts'
 import * as bytesImpl from './bytes.ts'
 import * as recoveryImpl from './recovery.ts'

@@ -4,7 +4,7 @@
  * receives the documents' states as remote updates (which it never queues).
  */
 import { describe, expect, test } from 'bun:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import type { DocId } from '../contracts/crypto.ts'
 import type { Id, Workspace } from '../contracts/workspace.ts'
 import { msg, newId, reopen, setup } from './testkit.ts'

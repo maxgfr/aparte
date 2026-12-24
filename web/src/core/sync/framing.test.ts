@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { CorruptError, type DocId, InvalidInputError } from '../contracts/crypto.ts'
 import { concat, fromHex, toHex, u32be, utf8 } from '../crypto/bytes.ts'
 import { decodeStreamPayload, encodeStreamPayload, type StreamHeader } from './framing.ts'

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { matchesIntegrity, parseIntegrity, sriDigest } from './sri.ts'
 
 const bytes = (s: string) => new TextEncoder().encode(s)

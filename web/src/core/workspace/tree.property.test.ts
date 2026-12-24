@@ -5,7 +5,7 @@
  * moves the leaf.
  */
 import { describe, expect, test } from 'bun:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import type { Id, Message, Thread } from '../contracts/workspace.ts'
 import { msg, newId, setup } from './testkit.ts'
 

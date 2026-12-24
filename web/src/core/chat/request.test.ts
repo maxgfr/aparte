@@ -4,7 +4,7 @@
  * the plan of the path itself, so a signed thinking block always sees the prefix it was signed over.
  */
 import { describe, expect, test } from 'bun:test'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import type { Capabilities } from '../contracts/ai.ts'
 import type { RequestModule } from '../contracts/chat.ts'
 import { InvalidStateError } from '../contracts/crypto.ts'
