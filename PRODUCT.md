@@ -71,7 +71,7 @@ transparency panel together.
 - Security baseline is part of the product, not an implementation detail: strict CSP, Trusted Types, no third-party
   script, style, font or CDN, all requests through one audited module, untrusted code only in sandbox frames, nothing
   stored in plaintext.
-- Interface languages: English, French and German, following the device's languages or chosen on the About screen;
+- Interface languages: English, French and German, English until another, or the device's, is chosen on the About screen;
   every string goes through i18n, with English as the typed source.
 - Shipped: chat with streaming, branches and effort; in-browser and local models; tools, MCP with OAuth and
   approvals; skills and Deep research; JavaScript and Python sandboxes and artifacts; local knowledge bases; voice;

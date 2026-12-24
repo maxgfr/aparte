@@ -219,12 +219,46 @@ test('the language picker switches in place and is remembered across a reload', 
 
   await page.reload()
   await expect(h1(page, de('about.title'))).toBeVisible()
-  // Back to the device language (English on the test devices), which is stored as no preference at all.
+  // The device language (English on the test devices) is a choice like another.
   await picker(de)
     .getByRole('radio', { name: de('about.languageSystem'), exact: true })
     .click()
   await expect(h1(page, en('about.title'))).toBeVisible()
-  expect(await page.evaluate(() => localStorage.getItem('aparte:locale'))).toBeNull()
+  expect(await page.evaluate(() => localStorage.getItem('aparte:locale'))).toBe('system')
   await page.reload()
   await expect(h1(page, en('about.title'))).toBeVisible()
+})
+
+test.describe('a French browser', () => {
+  test.use({ locale: 'fr-FR' })
+
+  test('opens in English, in French from the French page, and a pick wins over that address', async ({ page }) => {
+    const [en, fr] = await Promise.all([translator('en'), translator('fr')])
+    const lang = page.locator('html')
+    const saved = () => page.evaluate(() => localStorage.getItem('aparte:locale'))
+    await page.goto('./')
+    await expect(lang).toHaveAttribute('lang', /^en-/)
+    expect(await saved()).toBeNull()
+
+    await page.goto('./about/fr/index.html')
+    await page.getByRole('link', { name: 'Ouvrir Aparté' }).click()
+    await expect(lang).toHaveAttribute('lang', /^fr-/)
+    expect(await saved()).toBeNull()
+
+    await page.goto('./?locale=fr&kept=1#/about')
+    const picker = (t: Translate) => page.getByRole('group', { name: t('about.language'), exact: true })
+    await expect(picker(fr).getByRole('radio', { name: 'Français' })).toBeChecked()
+    await picker(fr).getByRole('radio', { name: 'English', exact: true }).click()
+    await expect(h1(page, en('about.title'))).toBeVisible()
+    await expect(picker(en).getByRole('radio', { name: 'English', exact: true })).toBeChecked()
+    await expect(page).toHaveURL(/\?kept=1#\/about$/)
+    await page.reload()
+    await expect(h1(page, en('about.title'))).toBeVisible()
+    // The device's language is still there to pick.
+    await picker(en)
+      .getByRole('radio', { name: en('about.languageSystem'), exact: true })
+      .click()
+    await page.reload()
+    await expect(h1(page, fr('about.title'))).toBeVisible()
+  })
 })

@@ -6,7 +6,7 @@ import { useTheme } from '../../app/theme.ts'
 import { useToast } from '../../app/toast.tsx'
 import { usePref } from '../../app/usePref.ts'
 import { useVault } from '../../app/vault.tsx'
-import { detectLocale, type Key, LOCALE_NAMES, LOCALES } from '../../i18n/index.ts'
+import { askedLocale, detectLocale, forgetAskedLocale, type Key, LOCALE_NAMES, LOCALES } from '../../i18n/index.ts'
 import { useLocale, useSetLocale, useT } from '../../i18n/react.tsx'
 import { type NetPurpose, networkLog } from '../../security/net.ts'
 import { ListGroup, ListRow } from '../../ui/components/List.tsx'
@@ -52,17 +52,23 @@ const THEMES = ['system', 'light', 'dark'] as const
 
 /**
  * The interface language picked on this device, and its setter: the new catalog is fetched and applied in place
- * (nothing unmounts, nothing is lost), then the choice is kept for the next launch. A `?locale=` query still wins
- * at launch; a pick made here applies at once all the same.
+ * (nothing unmounts, nothing is lost), then the choice is kept for the next launch. A `?locale=` query wins at
+ * launch and is shown as the pick, until one is made here.
  */
 function useLanguage(): [LocalePref, (next: LocalePref) => void] {
   const t = useT()
   const toast = useToast()
   const setLocale = useSetLocale()
-  const pref = usePref('locale')
+  const stored = usePref('locale')
+  const [asked, setAsked] = useState(askedLocale)
+  const pref = LOCALES.find((l) => l === asked) ?? stored
   const pick = (next: LocalePref) => {
     setLocale(detectLocale({ stored: next, languages: navigator.languages }))
-      .then(() => writePref('locale', next))
+      .then(() => {
+        forgetAskedLocale()
+        setAsked(null)
+        writePref('locale', next)
+      })
       .catch(() => toast(t('about.languageFailed')))
   }
   return [pref, pick]

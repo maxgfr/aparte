@@ -74,15 +74,18 @@ describe('prefs', () => {
     }
   })
 
-  test('the interface language is a shipped locale or the device default', () => {
+  test('the interface language is a shipped locale or follows the device, English when unset', () => {
     const s = memory()
-    expect(readPref('locale', s)).toBe('system')
+    expect(readPref('locale', s)).toBe('en')
     writePref('locale', 'de', s)
     expect(s.data.get('aparte:locale')).toBe('de')
     expect(readPref('locale', s)).toBe('de')
-    s.data.set('aparte:locale', 'pseudo')
-    expect(readPref('locale', s)).toBe('system')
     writePref('locale', 'system', s)
+    expect(s.data.get('aparte:locale')).toBe('system')
+    expect(readPref('locale', s)).toBe('system')
+    s.data.set('aparte:locale', 'pseudo')
+    expect(readPref('locale', s)).toBe('en')
+    writePref('locale', 'en', s)
     expect(s.data.has('aparte:locale')).toBe(false)
   })
 

@@ -337,17 +337,17 @@ export function isLocale(value: string | null | undefined): value is Locale {
 export interface DetectInput {
   /** Explicit `?locale=` query value (the pseudo-locale is reached this way only). */
   readonly query?: string | null
-  /** Locale chosen by the user on this device. */
+  /** Locale chosen by the user on this device, or `system` to follow `languages`. */
   readonly stored?: string | null
   /** `navigator.languages`. */
   readonly languages?: readonly string[]
 }
 
-/** Query override, then device preference, then navigator.languages, then en. */
+/** Query override, then the choice made on this device (navigator.languages when it is `system`), then en. */
 export function detectLocale(input: DetectInput): Locale {
   if (isLocale(input.query)) return input.query
   if (isLocale(input.stored) && input.stored !== 'pseudo') return input.stored
-  for (const tag of input.languages ?? []) {
+  for (const tag of input.stored === 'system' ? (input.languages ?? []) : []) {
     const base = tag.toLowerCase().split('-')[0]
     if (isLocale(base) && base !== 'pseudo') return base
   }
@@ -356,9 +356,20 @@ export function detectLocale(input: DetectInput): Locale {
 
 /** Reads the environment (if any) to detect the locale; safe without a DOM. */
 export function detectFromEnvironment(stored?: string | null): Locale {
-  const query = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('locale')
-  const languages = typeof navigator === 'undefined' ? [] : navigator.languages
-  return detectLocale({ query, stored, languages })
+  return detectLocale({ query: askedLocale(), stored, languages: deviceLanguages() })
+}
+
+/** `?locale=` in the address, as the French page links here: the language of this visit, never saved. */
+export function askedLocale(): string | null {
+  return typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('locale')
+}
+
+/** Takes `?locale=` out of the address: a language picked here wins over it, after a reload too. */
+export function forgetAskedLocale(): void {
+  const url = new URL(location.href)
+  if (!url.searchParams.has('locale')) return
+  url.searchParams.delete('locale')
+  history.replaceState(history.state, '', url)
 }
 
 /** Languages written right to left, by base subtag; none ships yet, but `dir` follows the locale all the same. */

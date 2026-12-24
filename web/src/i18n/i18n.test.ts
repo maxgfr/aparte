@@ -113,18 +113,19 @@ describe('t()', () => {
 })
 
 describe('detectLocale', () => {
-  test('query, then device preference, then navigator.languages, then en', () => {
+  test('query, then the choice made on the device, then en: the device languages only when they are the choice', () => {
     expect(detectLocale({ query: 'pseudo', stored: 'en' })).toBe('pseudo')
     expect(detectLocale({ stored: 'pseudo', languages: ['en-GB'] })).toBe('en')
-    expect(detectLocale({ languages: ['ja', 'en-AU'] })).toBe('en')
-    expect(detectLocale({ languages: ['ja'] })).toBe('en')
+    expect(detectLocale({ languages: ['fr-FR'] })).toBe('en')
+    expect(detectLocale({ stored: 'system', languages: ['ja', 'en-AU'] })).toBe('en')
+    expect(detectLocale({ stored: 'system', languages: ['ja'] })).toBe('en')
     expect(detectLocale({ query: 'klingon' })).toBe('en')
     expect(detectLocale({})).toBe('en')
   })
 
   test('French and German: picked, or from the device languages', () => {
-    expect(detectLocale({ languages: ['ja', 'de-AT', 'en-US'] })).toBe('de')
-    expect(detectLocale({ languages: ['fr-CA'] })).toBe('fr')
+    expect(detectLocale({ stored: 'system', languages: ['ja', 'de-AT', 'en-US'] })).toBe('de')
+    expect(detectLocale({ stored: 'system', languages: ['fr-CA'] })).toBe('fr')
     expect(detectLocale({ stored: 'fr', languages: ['de-DE'] })).toBe('fr')
     expect(detectLocale({ stored: 'system', languages: ['de-DE'] })).toBe('de')
     expect(detectLocale({ query: 'de', stored: 'fr' })).toBe('de')

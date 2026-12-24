@@ -18,7 +18,7 @@ import { UpdateToast } from './ui/UpdateToast.tsx'
 // while the catalog loads.
 applyTheme(readPref('theme'))
 
-/** `?locale=` first (pseudo is reached only that way), then the language picked on this device, then its languages. */
+/** `?locale=` first (pseudo is reached only that way), then the language picked on this device, then English. */
 const locale = detectFromEnvironment(readPref('locale'))
 
 export function App(): JSX.Element {

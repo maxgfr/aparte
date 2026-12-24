@@ -9,7 +9,7 @@ import { type BaseLocale, LOCALES } from '../i18n/index.ts'
 
 export type Theme = 'system' | 'light' | 'dark'
 
-/** The interface language picked on this device, or `system` to follow the device languages. */
+/** The interface language picked on this device (English until then), or `system` to follow the device languages. */
 export type LocalePref = 'system' | BaseLocale
 
 interface PrefSpec<T> {
@@ -19,6 +19,7 @@ interface PrefSpec<T> {
 }
 
 const THEMES: readonly Theme[] = ['system', 'light', 'dark']
+const LOCALE_PREFS: readonly LocalePref[] = ['system', ...LOCALES]
 
 /**
  * An Emergency Kit shown but not yet confirmed, as `create:<base32 vaultId>:<kit proof>` or `recover:<base32
@@ -77,7 +78,7 @@ export type PrefValue<N extends PrefName> = Prefs[N]
 
 const PREFS: { readonly [N in PrefName]: PrefSpec<Prefs[N]> } = {
   theme: { key: 'aparte:theme', fallback: 'system', parse: (raw) => THEMES.find((t) => t === raw) },
-  locale: { key: 'aparte:locale', fallback: 'system', parse: (raw) => LOCALES.find((l) => l === raw) },
+  locale: { key: 'aparte:locale', fallback: 'en', parse: (raw) => LOCALE_PREFS.find((l) => l === raw) },
   kitPending: {
     key: 'aparte:kit-pending',
     fallback: '',
