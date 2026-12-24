@@ -5,6 +5,8 @@ keys or on your own hardware, and keeps conversations, documents and photos encr
 to storage you own. There is no account and no server: the app is a static site, and a Rust CLI opens the same vault
 from the terminal.
 
+[![Demo: a lease and an insurance policy are added, a question is answered by a local AI model with its sources, and one click opens the passage it used](docs/demo.webp)](https://aparte.maxgfr.fr/)
+
 **App:** <https://aparte.maxgfr.fr/> (installable as a PWA on desktop, Android and iPhone; the shell works
 offline). It was first served from `https://maxgfr.github.io/aparte/`, and a browser keeps the data of each address
 apart: [move.html](https://aparte.maxgfr.fr/move.html) copies the vault from there, inside the browser
