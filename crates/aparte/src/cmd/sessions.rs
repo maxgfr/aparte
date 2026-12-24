@@ -4,8 +4,9 @@
 //! - `show <id>`: the active branch, oldest first.
 //! - `export <id> [--output FILE]`: the conversation as JSON Lines in the spirit of pi's session files: a `session`
 //!   line, then one `message` line per message of the whole tree (every branch), each after its parent and with its
-//!   `parentId`, its parts exactly as stored (provider metadata included) and its metadata. The file is plaintext:
-//!   written only when asked, atomically, 0600.
+//!   `parentId`, its parts as stored (provider metadata included; a long part the web app stored as a blob is written
+//!   whole) and its metadata. The bytes of images and files are not in it: their parts keep the blob id. The file is
+//!   plaintext: written only when asked, atomically, 0600.
 //!
 //! Continue a conversation in the terminal with `aparte --session <id>`.
 
@@ -14,6 +15,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::Context;
+use aparte_sync::Workspace;
 use serde_json::{Value, json};
 
 use crate::session::whole_part;
@@ -159,10 +161,14 @@ pub fn run(args: Args, ctx: &Ctx) -> anyhow::Result<ExitCode> {
             out.push('\n');
             let messages = ws.messages(&id)?;
             let links: Vec<_> = messages.iter().map(|m| (m.id.as_str(), m.parent.as_deref())).collect();
+            let (mut missing, mut attached) = (0, 0);
             for m in parents_first(&links).into_iter().map(|i| &messages[i]) {
+                let (content, absent) = whole_parts(ws, &m.parts)?;
+                missing += absent;
+                attached += content.iter().map(attachments).sum::<usize>();
                 let mut entry = json!({
                     "type": "message", "id": m.id, "parentId": m.parent, "timestamp": time(m.created_at),
-                    "message": {"role": m.role, "content": m.parts},
+                    "message": {"role": m.role, "content": content},
                     "status": m.status,
                 });
                 for (k, v) in [
@@ -192,9 +198,44 @@ pub fn run(args: Args, ctx: &Ctx) -> anyhow::Result<ExitCode> {
                     std::io::stdout().lock().write_all(out.as_bytes())?;
                 }
             }
+            if attached > 0 {
+                eprintln!("aparte: {attached} image(s) or file(s) are not in the export: it holds their blob ids");
+            }
+            if missing > 0 {
+                eprintln!(
+                    "aparte: {missing} long part(s) are not on this device: the export holds references to them. Run `aparte sync now`, then export again"
+                );
+                return Ok(ExitCode::from(exit::ERROR));
+            }
         }
     }
     Ok(ExitCode::from(exit::OK))
+}
+
+/// `parts` with the long ones the web app stored as blobs put back, and how many of them are not on this device: those
+/// stay references.
+fn whole_parts(ws: &Workspace, parts: &[Value]) -> anyhow::Result<(Vec<Value>, usize)> {
+    let mut missing = 0;
+    let mut out = Vec::with_capacity(parts.len());
+    for part in parts {
+        out.push(whole_part(ws, part)?.unwrap_or_else(|| {
+            missing += 1;
+            part.clone()
+        }));
+    }
+    Ok((out, missing))
+}
+
+/// How many images and files a part holds (a tool result can hold some), by the id of their bytes.
+fn attachments(part: &Value) -> usize {
+    match part {
+        Value::Array(list) => list.iter().map(attachments).sum(),
+        Value::Object(o) if o.get("type").and_then(Value::as_str) == Some("ref") => 0,
+        Value::Object(o) => {
+            usize::from(o.get("blob").is_some_and(Value::is_string)) + o.values().map(attachments).sum::<usize>()
+        }
+        _ => 0,
+    }
 }
 
 /// The indexes of `(id, parent)` links in their order, but for a parent always before its children: a message and its
@@ -219,7 +260,38 @@ fn parents_first(links: &[(&str, Option<&str>)]) -> Vec<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::parents_first;
+    use std::sync::Arc;
+
+    use serde_json::json;
+
+    use super::{attachments, parents_first, whole_parts};
+
+    #[test]
+    fn an_export_holds_the_long_parts_the_web_app_stored_as_blobs() {
+        let dir = tempfile::tempdir().unwrap();
+        let keys = Arc::new(aparte_crypto::Subkeys::derive(&[7; 32], &[9; 16]));
+        let rng = Box::new(aparte_crypto::OsRng);
+        let store = Arc::new(aparte_store::RecordStore::new(dir.path(), keys, rng));
+        let ws = aparte_sync::Workspace::open(store.clone(), Arc::new(aparte_sync::SystemClock)).unwrap();
+        let long = json!({"type": "text", "text": "a pasted log line\n".repeat(2000)});
+        let bytes = serde_json::to_vec(&long).unwrap();
+        let blob = aparte_sync::blobs::put_blob(&store, &bytes, "application/vnd.aparte.part+json", None).unwrap();
+        let image = json!({"type": "image", "blob": "i", "mediaType": "image/png"});
+        let stored = [
+            json!({"type": "ref", "partType": "text", "blob": blob, "size": bytes.len()}),
+            image.clone(),
+        ];
+        let (parts, missing) = whole_parts(&ws, &stored).unwrap();
+        assert_eq!((&parts[..], missing), (&[long, image.clone()][..], 0));
+        assert_eq!(parts.iter().map(attachments).sum::<usize>(), 1);
+        assert_eq!(attachments(&json!({"type": "tool-result", "content": [image]})), 1);
+
+        // Not on this device yet: the reference stays, and it is counted.
+        std::fs::remove_dir_all(dir.path().join("objects").join("m")).unwrap();
+        let (parts, missing) = whole_parts(&ws, &stored).unwrap();
+        assert_eq!((&parts[..], missing), (&stored[..], 1));
+        assert_eq!(attachments(&parts[0]), 0);
+    }
 
     #[test]
     fn a_parent_comes_before_its_children_whatever_their_ids() {
