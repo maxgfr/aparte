@@ -90,6 +90,19 @@ describe('importers', () => {
     }
   })
 
+  test('a long title is not cut in the middle of an emoji, which no document accepts', async () => {
+    const [conv] = fromClaude([
+      {
+        name: `${'a'.repeat(199)}🙂 and more`,
+        chat_messages: [{ uuid: 'm-1', sender: 'human', text: 'Hello', created_at: '2026-01-01T00:00:00Z' }],
+      },
+    ])
+    if (conv === undefined) throw new Error('missing')
+    const { ws } = await setup()
+    const id = ws.conversations.create({ title: conv.title })
+    expect(ws.conversations.get(id)?.title).toBe('a'.repeat(199))
+  })
+
   test('Claude: linear exports chain in order, trees follow parent_message_uuid', async () => {
     const [linear, branched] = fromClaude(await fixture('claude.json'))
     expect(linear?.title).toBe('Sourdough starter')

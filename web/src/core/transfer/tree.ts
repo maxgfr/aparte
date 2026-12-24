@@ -70,7 +70,9 @@ export function wellFormedText(text: string): string {
 /** A title: its first line, trimmed, at most 200 characters. */
 export function cleanTitle(value: unknown): string {
   if (typeof value !== 'string') return ''
-  return wellFormedText(value.split('\n')[0]?.trim() ?? '').slice(0, 200)
+  const line = wellFormedText(value.split('\n')[0]?.trim() ?? '')
+  // Cut on a code point: half an emoji is no text a document accepts.
+  return line.slice(0, 200).replace(/[\uD800-\uDBFF]$/, '')
 }
 
 interface Node {
