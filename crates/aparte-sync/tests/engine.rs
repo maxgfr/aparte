@@ -265,6 +265,30 @@ fn a_checkpoint_holds_what_another_process_of_the_device_received() {
 }
 
 #[test]
+fn a_store_without_the_changes_below_a_checkpoint_still_brings_them() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let store = MemoryStore::new(MemoryBucket::new(), "memory");
+    let (mut a, kit) = first(dir.path());
+    a.engine.checkpoint_every = 3;
+    let conv = chat(&a, "one");
+    round(&a, &store);
+    let behind = join(dir.path(), "behind", &store, &kit);
+    round(&behind, &store);
+    for title in ["two", "three", "four"] {
+        a.ws.set_title(&conv, title).expect("title");
+        round(&a, &store);
+    }
+    // A device that starts from the checkpoint never holds the segments below it, and fills a second store.
+    let joined = join(dir.path(), "joined", &store, &kit);
+    round(&joined, &store);
+    let second = MemoryStore::new(MemoryBucket::new(), "second");
+    round(&joined, &second);
+    round(&behind, &second);
+    let title = behind.ws.conversation(&conv).expect("get").expect("conv").title;
+    assert_eq!(title, "four");
+}
+
+#[test]
 fn a_rollback_a_gap_and_a_fork_raise_alarms_and_delete_nothing() {
     let dir = tempfile::tempdir().expect("tempdir");
     let bucket = MemoryBucket::new();

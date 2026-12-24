@@ -3,7 +3,7 @@ import { msg } from '../workspace/testkit.ts'
 import { exportArchive } from './archive.ts'
 import { MemoryBucket } from './providers/memory.ts'
 import { readZip, zipStore } from './providers/zip.ts'
-import { device, newId, noise } from './testkit.ts'
+import { device, indexJson, newId, noise } from './testkit.ts'
 
 /** Two devices of one vault with a photo; the second one never gets the photo's chunk. */
 async function withoutAChunk() {
@@ -50,5 +50,29 @@ describe('the vault as one archive', () => {
     // The photo's manifest, and the message that shows it.
     expect(left.length).toBeGreaterThanOrEqual(2)
     expect(omitted).toBe(left.length)
+  })
+
+  test('brings a checkpoint to a device that holds only the changes before it', async () => {
+    const bucket = new MemoryBucket()
+    const a = await device(bucket, { engine: { checkpointEvery: 4 } })
+    a.ws.conversations.create({ title: 'c0' })
+    await a.sync()
+    const behind = await device(bucket)
+    await behind.sync()
+    for (let i = 1; i < 6; i++) {
+      a.ws.conversations.create({ title: `c${i}` })
+      await a.sync()
+    }
+    // A device that starts from the checkpoint never holds the changes the checkpoint covers.
+    const joined = await device(bucket)
+    await joined.sync()
+    const { bytes } = await exportArchive(joined.engine, zipStore(new Map(), 'zip:joined'))
+
+    const archive = zipStore(await readZip(bytes), 'zip:import')
+    behind.engine.addDestination(archive, 'archive', { transient: true })
+    await behind.engine.round(archive.id)
+    expect(await indexJson(behind.ws)).toEqual(await indexJson(a.ws))
+    await behind.reload()
+    expect(await indexJson(behind.ws)).toEqual(await indexJson(a.ws))
   })
 })

@@ -625,8 +625,26 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngineImpl {
     // A document this device holds nothing of starts from its checkpoints, then needs only the segments above them.
     const fresh = (stag: string): boolean =>
       !index.segments.has(stag) && Object.keys(state.covered[stag] ?? {}).length === 0
+    // A store filled by a device that itself started from a checkpoint has no segments below it: a document that
+    // misses some of them here can only get them from the checkpoint.
+    const missing = (stag: string, dtag: string, upTo: number): boolean => {
+      const floor = getSeq(state.covered, stag, dtag)
+      const known = new Set([
+        ...(index.segments.get(stag)?.get(dtag) ?? []),
+        ...(listed.segments.get(stag)?.get(dtag)?.keys() ?? []),
+      ])
+      return [...known].filter((seq) => seq > floor && seq <= upTo).length < upTo - floor
+    }
+    const short = new Set<string>()
+    for (const { parsed } of listed.checkpoints) {
+      const claims = Object.entries({ ...state.claims[parsed.stag] })
+      if ([[parsed.dtag, parsed.seq] as const, ...claims].some(([dtag, seq]) => missing(parsed.stag, dtag, seq))) {
+        short.add(parsed.stag)
+      }
+    }
     for (const { name, parsed } of listed.checkpoints) {
-      if (!index.names.has(name) && fresh(parsed.stag) && (state.bad[name] ?? 0) < MAX_BAD) checkpoints.push(name)
+      const wanted = fresh(parsed.stag) || short.has(parsed.stag)
+      if (!index.names.has(name) && wanted && (state.bad[name] ?? 0) < MAX_BAD) checkpoints.push(name)
     }
 
     let down = 0

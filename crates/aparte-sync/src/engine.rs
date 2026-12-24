@@ -780,12 +780,41 @@ impl Engine {
         let fresh = |state: &SyncState, stag: &str| -> bool {
             !index.segments.contains_key(stag) && state.covered.get(stag).is_none_or(BTreeMap::is_empty)
         };
+        // A store filled by a device that itself started from a checkpoint has no segments below it: a document that
+        // misses some of them here can only get them from the checkpoint.
+        let missing = |stag: &str, dtag: &str, up_to: u64| -> bool {
+            let floor = get_seq(&state.covered, stag, dtag);
+            if up_to <= floor {
+                return false;
+            }
+            let range = floor + 1..=up_to;
+            let mut known: BTreeSet<u64> = BTreeSet::new();
+            if let Some(held) = index.segments.get(stag).and_then(|d| d.get(dtag)) {
+                known.extend(held.range(range.clone()));
+            }
+            if let Some(there) = listed.segments.get(stag).and_then(|d| d.get(dtag)) {
+                known.extend(there.range(range).map(|(seq, _)| *seq));
+            }
+            (known.len() as u64) < up_to - floor
+        };
+        let short: BTreeSet<&str> = listed
+            .checkpoints
+            .iter()
+            .filter(|(_, p)| {
+                missing(&p.stag, &p.dtag, p.seq)
+                    || state
+                        .claims
+                        .get(&p.stag)
+                        .is_some_and(|c| c.iter().any(|(dtag, &seq)| missing(&p.stag, dtag, seq)))
+            })
+            .map(|(_, p)| p.stag.as_str())
+            .collect();
         let checkpoints: Vec<(String, StreamName)> = listed
             .checkpoints
             .iter()
             .filter(|(name, parsed)| {
                 !index.names.contains(name)
-                    && fresh(state, &parsed.stag)
+                    && (fresh(state, &parsed.stag) || short.contains(parsed.stag.as_str()))
                     && state.bad.get(name).copied().unwrap_or(0) < MAX_BAD
             })
             .cloned()
