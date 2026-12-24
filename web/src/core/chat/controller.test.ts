@@ -728,4 +728,16 @@ describe('system changes and large parts', () => {
     await (await chat.send(conv, [text('Thanks')])).done
     expect((adapter.requests[1] as ChatRequest).messages[1]).toEqual({ role: 'assistant', parts: [text(long)] })
   })
+
+  test('a long answer whose blob cannot be written stays on the thread, inline', async () => {
+    const { ws, adapter, chat, conv, blobs } = await setup()
+    blobs.put = () => Promise.reject(new DOMException('full', 'QuotaExceededError'))
+    const long = 'x'.repeat(20_000)
+    adapter.scripts.push([{ type: 'text-delta', id: 't', text: long }, finish])
+    const m = (await (await chat.send(conv, [text('Write a lot')])).done) as Message
+    expect(m).toMatchObject({ status: 'done', parts: [text(long)] })
+    expect((await ws.thread(conv)).get(m.id)?.parts).toEqual([text(long)])
+    // What the user wrote is refused, and stays in the field.
+    await expect(chat.send(conv, [text(long)])).rejects.toThrow('full')
+  })
 })

@@ -289,6 +289,8 @@ another provider.
 A part whose JSON (FORMAT.md section 3.4) exceeds 16 KiB is stored as a blob (`mediaType`
 `application/vnd.aparte.part+json`) holding that JSON, and replaced in `parts` by `{type: 'ref', partType, blob,
 size}`. Readers load the blob and substitute it before rendering or replay. Images and files are always blobs.
+A reader also accepts a larger part inline: the CLI writes its parts so, and so does the web app for an answer or a
+tool result whose blob cannot be written (the storage is full).
 
 ### 4.4 Blob references
 

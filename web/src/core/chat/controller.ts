@@ -21,7 +21,8 @@
  * - Committing an answer moves the leaf to it only when the leaf is still what it was when the stream started: a
  *   branch switch made during the stream wins.
  * - A part whose JSON is longer than LARGE_PART_BYTES is stored as a blob and committed as a `ref` part; requests
- *   substitute it back, so the provider always sees the same bytes.
+ *   substitute it back, so the provider always sees the same bytes. When the blob cannot be written, an answer and a
+ *   tool's result keep the part inline rather than being lost.
  * - The decrypted contents this module keeps (streams, the ref cache) are dropped by `dispose`, which runs on lock.
  * - A turn is an agent loop (contracts/chat.ts): each answer is committed once; when it ends with tool calls, each call
  *   is decided by the approval policy (contracts/tools.ts), runs only once allowed, and every call gets exactly one
@@ -262,14 +263,25 @@ export function createChatController(deps: ChatDeps): ChatController {
     if (parts.length === 0) throw new InvalidInputError('A message needs at least one part')
   }
 
-  /** Parts as committed: any whose JSON is over LARGE_PART_BYTES goes to a blob and is replaced by a `ref`. */
-  async function storable(parts: readonly Part[]): Promise<Part[]> {
+  /**
+   * Parts as committed: any whose JSON is over LARGE_PART_BYTES goes to a blob and is replaced by a `ref`. With
+   * `inline`, one whose blob cannot be written (the storage is full) stays as it is: an answer already streamed or a
+   * tool that already ran is on the thread then, and waits there to be saved like a short one.
+   */
+  async function storable(parts: readonly Part[], inline = false): Promise<Part[]> {
     const out: Part[] = []
     for (const part of parts) {
       const clean = defined(part)
       const bytes = utf8(JSON.stringify(clean))
       if (bytes.length > LARGE_PART_BYTES && part.type !== 'ref') {
-        const blob = await deps.blobs.put(bytes, PART_MEDIA_TYPE)
+        const blob = await deps.blobs.put(bytes, PART_MEDIA_TYPE).catch((error: unknown) => {
+          if (inline) return null
+          throw error
+        })
+        if (blob === null) {
+          out.push(clean)
+          continue
+        }
         refs.set(blob, clean)
         out.push({ type: 'ref', partType: part.type, blob, size: bytes.length })
       } else {
@@ -492,7 +504,7 @@ export function createChatController(deps: ChatDeps): ChatController {
   }
 
   async function commitAnswer(run: Run, thread: Thread, outcome: Outcome): Promise<Message> {
-    const parts = outcome.status === 'refused' ? [] : await storable(run.parts)
+    const parts = outcome.status === 'refused' ? [] : await storable(run.parts, true)
     const usage = run.usage === undefined ? undefined : defined(run.usage)
     const message: NewMessage = {
       id: run.messageId,
@@ -779,7 +791,7 @@ export function createChatController(deps: ChatDeps): ChatController {
       }
     }
     const id = newId()
-    const stored = await storable(results)
+    const stored = await storable(results, true)
     ws.batch(() => {
       thread.commit({ id, parent: answer.id, role: 'tool', parts: stored, model: null, status: 'done' })
       thread.setLeaf(id, { ifLeaf: answer.id })
