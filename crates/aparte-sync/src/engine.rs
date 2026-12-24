@@ -504,6 +504,11 @@ impl Engine {
             if uncovered < self.checkpoint_every {
                 continue;
             }
+            // Another process may have brought objects of the mirror this workspace never applied: the checkpoint
+            // covers them too. One that does not apply is left out here as it is when the document opens.
+            for held in mirrored_updates(&self.store, &self.tags, doc)? {
+                let _ = ws.apply_remote(doc, &held);
+            }
             let update = ws.state(doc)?;
             let mut covers: BTreeMap<String, u64> = Self::hwm(state, index, &stag);
             covers.insert(me.dtag.clone(), seq);

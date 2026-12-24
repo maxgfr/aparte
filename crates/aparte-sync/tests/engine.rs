@@ -243,6 +243,28 @@ fn checkpoints_let_a_new_device_start_from_them() {
 }
 
 #[test]
+fn a_checkpoint_holds_what_another_process_of_the_device_received() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let store = MemoryStore::new(MemoryBucket::new(), "memory");
+    let (a, kit) = first(dir.path());
+    round(&a, &store);
+    let mut b = join(dir.path(), "b", &store, &kit);
+    b.engine.checkpoint_every = 2;
+    // Another process of device B, open since before the round below.
+    let running = Workspace::open(b.unlocked.store.clone(), b.clock.clone()).expect("workspace");
+    let conv = chat(&a, "from the other device");
+    round(&a, &store);
+    round(&b, &store);
+
+    running.create_conversation(NewConversation::default()).expect("create");
+    rt().block_on(b.engine.round(&store, false, Some(&running)))
+        .expect("round");
+    let again = Workspace::open(b.unlocked.store.clone(), b.clock.clone()).expect("workspace");
+    assert_eq!(again.conversations().expect("list").len(), 2);
+    assert!(again.conversation(&conv).expect("read").is_some());
+}
+
+#[test]
 fn a_rollback_a_gap_and_a_fork_raise_alarms_and_delete_nothing() {
     let dir = tempfile::tempdir().expect("tempdir");
     let bucket = MemoryBucket::new();

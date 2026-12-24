@@ -24,6 +24,7 @@
 import {
   AparteError,
   type Bytes,
+  CorruptError,
   type DocId,
   InvalidStateError,
   LockedError,
@@ -59,7 +60,7 @@ import {
 import { heldRecord } from '../media/blobs.ts'
 import { encodeStreamPayload, type SeqMap, type StreamHeader } from './framing.ts'
 import { type DestRecord, destRecord, getSeq, loadState, raiseSeq, type SyncState, saveState } from './state.ts'
-import { DOC_IDS, type DocTags, docTags, openStream, type StreamName, streamName } from './streams.ts'
+import { DOC_IDS, type DocTags, docTags, mirroredUpdates, openStream, type StreamName, streamName } from './streams.ts'
 import { blobRefs, mergeUpdates } from './updates.ts'
 
 export const FMT_NAME = 'fmt/1'
@@ -370,6 +371,15 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngineImpl {
         for (const s of seqs) if (s > (floors[dtag] ?? 0)) uncovered++
       }
       if (uncovered < checkpointEvery) continue
+      // Another tab may have brought objects of the mirror this page never applied: the checkpoint covers them too.
+      for (const held of await mirroredUpdates(store.objects, subkeys, docId)) {
+        try {
+          await workspace.applyRemote(docId, held)
+        } catch (error) {
+          // One update that does not apply is left out here as it is when the document opens.
+          if (!(error instanceof CorruptError)) throw error
+        }
+      }
       const update = await workspace.state(docId)
       const covers: Record<string, number> = {}
       for (const [dtag, h] of hwm(state, index, stag)) covers[dtag] = h

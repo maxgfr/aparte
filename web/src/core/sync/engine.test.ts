@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import type { Workspace } from '../contracts/workspace.ts'
 import { parseName } from '../crypto/names.ts'
 import { msg } from '../workspace/testkit.ts'
 import { FMT_NAME } from './engine.ts'
@@ -250,6 +251,12 @@ describe('keyslots and the format marker', () => {
   })
 })
 
+const titles = (ws: Workspace): string[] =>
+  ws.conversations
+    .list()
+    .map((c) => c.title)
+    .sort()
+
 describe('checkpoints', () => {
   test('a loaded document gets a checkpoint; a new device starts from it and needs only later segments', async () => {
     const bucket = new MemoryBucket()
@@ -271,6 +278,27 @@ describe('checkpoints', () => {
     expect(fetched.length).toBeLessThan(all.length)
     await c.reload()
     expect(await indexJson(c.ws)).toEqual(await indexJson(a.ws))
+  })
+
+  test('a checkpoint holds what another tab of the device received', async () => {
+    const bucket = new MemoryBucket()
+    const other = await device(bucket)
+    const tab = await device(bucket, { engine: { checkpointEvery: 2 } })
+    // A second tab of the same device: the same storage, its own workspace and engine.
+    const second = await tab.tab()
+    other.ws.conversations.create({ title: 'from the other device' })
+    await other.sync()
+    await second.sync()
+    expect(titles(second.ws)).toEqual(['from the other device'])
+
+    tab.ws.conversations.create({ title: 'from the first tab' })
+    await tab.sync()
+    expect(bucket.names().filter((n) => parseName(n)?.type === 'checkpoint')).toHaveLength(1)
+    await tab.reload()
+    expect(titles(tab.ws)).toEqual(['from the first tab', 'from the other device'])
+    const joining = await device(bucket)
+    await joining.sync()
+    expect(titles(joining.ws)).toEqual(['from the first tab', 'from the other device'])
   })
 })
 

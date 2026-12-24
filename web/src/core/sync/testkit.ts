@@ -64,6 +64,8 @@ export interface Device {
   /** Closes the workspace and opens it again from the device's storage (a reload). */
   reload(): Promise<void>
   sync(): Promise<{ down: number; up: number; deferred: number }>
+  /** Another tab of this device: the same storage, its own workspace and engine. */
+  tab(): Promise<Device>
 }
 
 export async function device(
@@ -76,13 +78,14 @@ export async function device(
     readonly rng?: Rng
     readonly keyslots?: ReturnType<typeof fakeKeyslots>
   } = {},
+  opened: { readonly name: string; readonly db: LocalDb } | null = null,
 ): Promise<Device> {
-  const name = `sync-${++count}-${crypto.randomUUID()}`
-  const db = await openLocalDb({ name })
+  const name = opened?.name ?? `sync-${++count}-${crypto.randomUUID()}`
+  const db = opened?.db ?? (await openLocalDb({ name }))
   const subkeys = await testSubkeys()
   const rng = options.rng ?? cryptoRng()
   const store = createLocalStore({ db, subkeys, rng })
-  await store.put('device', 'id', options.deviceId ?? rng.bytes(16))
+  if (opened === null) await store.put('device', 'id', options.deviceId ?? rng.bytes(16))
   const clock = options.clock ?? new FakeClock()
   const open = () =>
     openWorkspace({
@@ -115,6 +118,7 @@ export async function device(
       await self.ws.flush()
       return self.engine.round(remote.id)
     },
+    tab: () => device(bucket, options, { name, db }),
   }
   ;(self as { engine: SyncEngineImpl }).engine = createSyncEngine({
     store,
