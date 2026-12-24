@@ -236,14 +236,18 @@ test.describe('a French browser', () => {
     const [en, fr] = await Promise.all([translator('en'), translator('fr')])
     const lang = page.locator('html')
     const saved = () => page.evaluate(() => localStorage.getItem('aparte:locale'))
+    // Firefox drops an address asked while the app is still opening its first screen.
+    const opened = () => expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await page.goto('./')
     await expect(lang).toHaveAttribute('lang', /^en-/)
     expect(await saved()).toBeNull()
+    await opened()
 
     await page.goto('./about/fr/index.html')
     await page.getByRole('link', { name: 'Ouvrir Aparté' }).click()
     await expect(lang).toHaveAttribute('lang', /^fr-/)
     expect(await saved()).toBeNull()
+    await opened()
 
     await page.goto('./?locale=fr&kept=1#/about')
     const picker = (t: Translate) => page.getByRole('group', { name: t('about.language'), exact: true })
@@ -258,6 +262,8 @@ test.describe('a French browser', () => {
     await picker(en)
       .getByRole('radio', { name: en('about.languageSystem'), exact: true })
       .click()
+    // The choice is kept once its language is loaded and shown.
+    await expect(h1(page, fr('about.title'))).toBeVisible()
     await page.reload()
     await expect(h1(page, fr('about.title'))).toBeVisible()
   })
