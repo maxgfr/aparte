@@ -240,7 +240,8 @@ export async function setEffort(page: Page, effort: string): Promise<void> {
 export async function send(page: Page, text: string): Promise<void> {
   await messageBox(page).fill(text)
   await composer(page).getByRole('button', { name: chat.send, exact: true }).click()
-  await expect(messageBox(page)).toHaveValue('')
+  // The field empties once the message is written to the vault: on a busy machine, that is not immediate.
+  await expect(messageBox(page)).toHaveValue('', ANSWER_WAIT)
 }
 
 /** Waits for the latest answer to reach `status` and returns it. */
