@@ -16,6 +16,7 @@ use std::process::ExitCode;
 use anyhow::Context;
 use serde_json::{Value, json};
 
+use crate::session::whole_part;
 use crate::{Ctx, device, exit};
 
 /// Arguments of `aparte sessions`.
@@ -124,7 +125,15 @@ pub fn run(args: Args, ctx: &Ctx) -> anyhow::Result<ExitCode> {
                 if ctx.ui.is_json() || m.deleted_at.is_some() {
                     continue;
                 }
-                let body: Vec<String> = m.parts.iter().filter_map(part_text).collect();
+                let body: Vec<String> = m
+                    .parts
+                    .iter()
+                    // A long part this device does not have yet shows as `[ref]`.
+                    .filter_map(|p| match whole_part(ws, p) {
+                        Ok(Some(whole)) => part_text(&whole),
+                        _ => part_text(p),
+                    })
+                    .collect();
                 let status = if m.status == "done" {
                     String::new()
                 } else {

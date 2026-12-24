@@ -146,6 +146,19 @@ fn text_of(v: &Value) -> String {
     }
 }
 
+/// The part a `ref` part stands for (spec/DATA-MODEL.md section 4.3: the web app stores a part over 16 KiB as a blob),
+/// any other part as it is; `None` when this device does not have the blob.
+pub fn whole_part(ws: &Workspace, part: &Value) -> anyhow::Result<Option<Value>> {
+    if part.get("type").and_then(Value::as_str) != Some("ref") {
+        return Ok(Some(part.clone()));
+    }
+    let blob = part.get("blob").and_then(Value::as_str).unwrap_or_default();
+    Ok(match aparte_sync::blobs::get_blob(ws.store(), blob)? {
+        Some(b) => Some(serde_json::from_slice(&b.bytes).context("a large part of the conversation is not JSON")?),
+        None => None,
+    })
+}
+
 /// The agent history of a vault path, with the replay rules of spec/DATA-MODEL.md section 5.
 pub fn to_agent(path: &[aparte_sync::Message]) -> Vec<Message> {
     let mut out: Vec<Message> = Vec::new();
@@ -263,7 +276,12 @@ impl Recorder {
                     Some(m) => Some(m.to_owned()),
                     None => c.leaf.clone(),
                 };
-                let path = ws.path(id, leaf.as_deref())?;
+                let mut path = ws.path(id, leaf.as_deref())?;
+                for part in path.iter_mut().flat_map(|m| m.parts.iter_mut()) {
+                    *part = whole_part(ws, part)?.with_context(|| {
+                        format!("a long part of the conversation {id} is not on this device: run `aparte sync now`")
+                    })?;
+                }
                 let system = (!c.system.is_empty()).then(|| c.system.clone());
                 (c.id.clone(), leaf, to_agent(&path), system, !c.title.is_empty())
             }
@@ -454,6 +472,57 @@ pub fn title_of(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_conversation_continues_with_the_long_parts_the_web_app_stored_as_blobs() {
+        let dir = tempfile::tempdir().unwrap();
+        let keys = Arc::new(aparte_crypto::Subkeys::derive(&[7; 32], &[9; 16]));
+        let store = Arc::new(aparte_store::RecordStore::new(
+            dir.path(),
+            keys,
+            Box::new(aparte_crypto::OsRng),
+        ));
+        let ws = Workspace::open(store.clone(), Arc::new(aparte_sync::SystemClock)).unwrap();
+        let conv = ws.create_conversation(NewConversation::default()).unwrap();
+        let long = "a pasted log line\n".repeat(2000);
+        let mut parent = None;
+        for (role, part) in [
+            ("user", json!({"type": "text", "text": long})),
+            (
+                "assistant",
+                json!({"type": "tool-call", "callId": "c1", "name": "read", "input": {}}),
+            ),
+            (
+                "tool",
+                json!({"type": "tool-result", "callId": "c1", "name": "read", "output": long}),
+            ),
+        ] {
+            // As the web app writes them: a part over 16 KiB is a blob, and the message holds a reference.
+            let bytes = serde_json::to_vec(&part).unwrap();
+            let stored = if bytes.len() > 16 * 1024 {
+                let mime = "application/vnd.aparte.part+json";
+                let blob = aparte_sync::blobs::put_blob(&store, &bytes, mime, None).unwrap();
+                json!({"type": "ref", "partType": part["type"], "blob": blob, "size": bytes.len()})
+            } else {
+                part
+            };
+            let id = ws.new_id().unwrap();
+            ws.commit_message(&conv, &NewMessage::new(&id, parent, role, vec![stored]))
+                .unwrap();
+            ws.set_leaf(&conv, Some(&id), None).unwrap();
+            parent = Some(id);
+        }
+        let start = |ws: &Workspace| Recorder::start(ws, Some(&conv), None, "p".into(), "m".into(), None);
+        let (_, history, _) = start(&ws).unwrap();
+        assert_eq!(history.len(), 3);
+        assert!(matches!(&history[0].content[..], [Part::Text { text }] if *text == long));
+        assert!(matches!(&history[2].content[..], [Part::ToolResult { content, .. }] if *content == long));
+
+        // Without the blob, the request would go out without what the user wrote: it is not made.
+        std::fs::remove_dir_all(dir.path().join("objects").join("m")).unwrap();
+        let error = start(&ws).err().unwrap().to_string();
+        assert!(error.contains("aparte sync now"), "{error}");
+    }
 
     #[test]
     fn agent_messages_map_to_vault_parts_and_back() {
