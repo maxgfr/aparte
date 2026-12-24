@@ -310,6 +310,72 @@ test('an export that must leave messages out says so', async ({ page, providers,
   await contextB.close()
 })
 
+test('a chat whose newest message has not arrived opens on the messages that have', async ({
+  page,
+  providers,
+  browser,
+  gates,
+  baseURL,
+}) => {
+  test.setTimeout(300_000)
+  const { passphrase, secretKey } = await createVaultWithKit(page)
+  await addProvider(page, providers, { ...CLAUDE, key: `sk-ant-api03-${canary('key')}` })
+  await newChat(page, CLAUDE.model)
+  const archive = async () => {
+    await go(page, sync.navSync)
+    await page.getByRole('radio', { name: sync.kindZip, exact: true }).check()
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: sync.zipExport, exact: true }).click(),
+    ])
+    return readZip(new Uint8Array(await readFile(await download.path())))
+  }
+  providers.serve('anthropic', anthropicText(['The first answer.']))
+  await send(page, 'The first question.')
+  await settled(page)
+  const before = await archive()
+  await go(page, chat.navChats)
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: /The first question/ })
+    .click()
+  providers.serve('anthropic', anthropicText([randomUUID().repeat(400)]))
+  await send(page, 'The second question.')
+  await expect(page.locator('[data-message][data-role="assistant"]')).toHaveCount(2, ANSWER_WAIT)
+  await settled(page)
+  const entries = await archive()
+
+  // The index says which message the chat ends on, the messages are in another file: that one is still on its way.
+  const [messages] = [...entries]
+    .filter(([name]) => name.startsWith('d/') && !before.has(name))
+    .sort(([, a], [, b]) => b.length - a.length)
+  if (messages === undefined) throw new Error('The second exchange wrote nothing')
+  entries.delete(messages[0])
+
+  const contextB = await browser.newContext({ baseURL, serviceWorkers: 'block' })
+  await gates.watch(contextB)
+  const b = await contextB.newPage()
+  await openJoin(b)
+  await b.getByRole('radio', { name: sync.joinArchive, exact: true }).check()
+  await b.getByLabel(sync.joinArchivePick, { exact: true }).setInputFiles({
+    name: 'vault.aparte.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(zipStore(entries).toBytes()),
+  })
+  await expect(lockHeading(b)).toBeVisible(ANSWER_WAIT)
+  await b.getByLabel(vault.passphraseLabel, { exact: true }).fill(passphrase)
+  await b.getByLabel(vault.secretKeyLabel, { exact: true }).fill(secretKey)
+  await b.getByRole('button', { name: vault.unlock, exact: true }).click()
+  await expect(lockHeading(b)).toHaveCount(0, ARGON2_WAIT)
+  await go(b, chat.navChats)
+  await b
+    .getByRole('main')
+    .getByRole('link', { name: /The first question/ })
+    .click()
+  await expect(b.locator('[data-message][data-role="assistant"]')).toHaveText([/The first answer/], ANSWER_WAIT)
+  await contextB.close()
+})
+
 test('a vault that does not open replaces nothing on the device that joins it', async ({
   page,
   browser,

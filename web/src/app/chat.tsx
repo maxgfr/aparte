@@ -47,6 +47,7 @@ import type { LocalBlobs } from '../core/media/blobs.ts'
 import type { ConversationFile } from '../core/sandbox/tools.ts'
 import type { SearchIndex } from '../core/search/search.ts'
 import { holdReload } from '../pwa/register.ts'
+import { branchOf } from '../ui/chat/view.ts'
 import { createMcpHost, type McpHost } from './mcpHost.ts'
 import { LOCAL_PRESETS, resolveModelWith } from './providers.tsx'
 import { useVault } from './vault.tsx'
@@ -716,7 +717,7 @@ export function useThread(id: Id | null): ThreadState {
     () => (ws === null || id === null ? null : (fn: () => void) => ws.subscribe({ conversation: id }, fn)),
     [ws, id],
   )
-  const read = useCallback(() => (loaded === null ? null : loaded.path()), [loaded])
+  const read = useCallback(() => (loaded === null ? null : branchOf(loaded)), [loaded])
   const path = useExternal(subscribe, read)
   if (id === null || (thread !== null && thread.id === id && 'missing' in thread)) return { status: 'missing' }
   if (loaded === null || path === null) return { status: 'loading' }

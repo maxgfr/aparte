@@ -1,10 +1,34 @@
 import type { ModelCost, Usage } from '../../core/contracts/ai.ts'
-import type { Conversation, Message, Part } from '../../core/contracts/workspace.ts'
+import { CorruptError } from '../../core/contracts/crypto.ts'
+import type { Conversation, Message, Part, Thread } from '../../core/contracts/workspace.ts'
 
 /*
  * What the thread view shows of the stored data, as pure functions: which messages appear, the text a Copy takes,
  * what an answer cost, and how the conversation list is searched and grouped.
  */
+
+/**
+ * The branch to show: the active one. The conversation names its last message in the index and the messages are in
+ * another document, so sync can bring the name first: until that message arrives, the branch of the newest message
+ * that has all its parents, or null when there is none.
+ */
+export function branchOf(thread: Pick<Thread, 'path' | 'all'>): readonly Message[] | null {
+  const whole = (leaf?: string): readonly Message[] | null => {
+    try {
+      return thread.path(leaf)
+    } catch (error) {
+      if (error instanceof CorruptError) return null
+      throw error
+    }
+  }
+  const active = whole()
+  if (active !== null) return active
+  for (const message of [...thread.all()].reverse()) {
+    const branch = whole(message.id)
+    if (branch !== null) return branch
+  }
+  return null
+}
 
 /** The messages of a path the view shows: deleted ones are hidden (their branch stays). */
 export function visibleMessages(path: readonly Message[]): readonly Message[] {

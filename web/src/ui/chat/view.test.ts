@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import type { Conversation, Message } from '../../core/contracts/workspace.ts'
+import { msg, newId, setup } from '../../core/workspace/testkit.ts'
 import {
+  branchOf,
   costOf,
   groupConversations,
   groupOf,
@@ -49,6 +51,33 @@ describe('thread view', () => {
   test('hides deleted messages', () => {
     const path = [message('a'), message('b', { deletedAt: 5 }), message('c')]
     expect(visibleMessages(path).map((m) => m.id)).toEqual(['a', 'c'])
+  })
+
+  test('a branch whose last message has not arrived shows what has, then the message', async () => {
+    const [a, b] = [await setup(), await setup()]
+    const conv = a.ws.conversations.create()
+    const thread = await a.ws.thread(conv)
+    const shard = await a.ws.conversations.shardOf(conv)
+    const [question, answer, next] = [newId(), newId(), newId()]
+    thread.commit(msg(question, null, 'user', 'Q'))
+    a.clock.tick()
+    thread.commit(msg(answer, question, 'assistant', 'A'))
+    thread.setLeaf(answer)
+    const early = await a.ws.state(shard)
+    a.clock.tick()
+    thread.commit(msg(next, answer, 'user', 'Next'))
+    thread.setLeaf(next)
+
+    // The index comes first, then the first exchange, then the message the index named.
+    await b.ws.applyRemote('index', await a.ws.state('index'))
+    const received = await b.ws.thread(conv)
+    expect(() => received.path()).toThrow('missing')
+    expect(branchOf(received)).toBeNull()
+    await b.ws.applyRemote(shard, early)
+    expect(branchOf(received)?.map((m) => m.id)).toEqual([question, answer])
+    expect(branchOf(received)).toBe(branchOf(received))
+    await b.ws.applyRemote(shard, await a.ws.state(shard))
+    expect(branchOf(received)?.map((m) => m.id)).toEqual([question, answer, next])
   })
 
   test('copy takes the text parts only, reasoning is apart', () => {
