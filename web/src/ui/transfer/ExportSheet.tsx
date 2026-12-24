@@ -68,6 +68,10 @@ export function ExportSheet({
         )
         name = `${stem}.aparte.json`
         saveFile(JSON.stringify(doc), name, 'application/json')
+        if (doc.missing.length > 0) {
+          setError(t('sync.zipIncomplete', { count: doc.missing.length }))
+          return
+        }
       } else {
         const thread = await session.workspace.thread(conversation.id)
         const path = thread.path()

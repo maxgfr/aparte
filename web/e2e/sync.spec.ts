@@ -6,6 +6,7 @@ import { readZip, zipStore } from '../src/core/sync/providers/zip.ts'
 import { chat } from '../src/i18n/en/chat.ts'
 import { common } from '../src/i18n/en/common.ts'
 import { sync } from '../src/i18n/en/sync.ts'
+import { transfer } from '../src/i18n/en/transfer.ts'
 import { vault } from '../src/i18n/en/vault.ts'
 import {
   ANSWER_WAIT,
@@ -26,6 +27,7 @@ import { GitHubMock } from './fixtures/github.ts'
 import { anthropicText } from './fixtures/sse.ts'
 import { dumpStorage, plaintextHits } from './fixtures/storage.ts'
 import { expect, test } from './fixtures/test.ts'
+import { openExport, openTransfer, saved } from './fixtures/transfer.ts'
 import { accessible } from './gates.ts'
 
 /*
@@ -306,6 +308,20 @@ test('an export that must leave messages out says so', async ({ page, providers,
   await go(b, chat.navChats)
   await expect(b.getByRole('link', { name: /Describe this photo/ }).first()).toBeVisible({ timeout: 60_000 })
   await exportFrom(b)
+  await expect(incomplete(b)).toBeVisible()
+
+  // The JSON exports, of every conversation and of this one, are saved without the photo and say so too.
+  await openTransfer(b)
+  await expect(incomplete(b)).toHaveCount(0)
+  await saved(b, b.getByRole('button', { name: transfer.exportAllButton, exact: true }))
+  await expect(incomplete(b)).toBeVisible()
+  await go(b, chat.navChats)
+  await b
+    .getByRole('main')
+    .getByRole('link', { name: /Describe this photo/ })
+    .click()
+  const sheet = await openExport(b)
+  await saved(b, sheet.getByRole('button', { name: new RegExp(`^${transfer.exportJson}`) }))
   await expect(incomplete(b)).toBeVisible()
   await contextB.close()
 })

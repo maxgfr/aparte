@@ -304,7 +304,8 @@ function ExportAll() {
       )
       const name = `aparte-conversations-${today()}.aparte.json`
       saveFile(JSON.stringify(doc), name, 'application/json')
-      toast(t('transfer.exported', { name }))
+      if (doc.missing.length > 0) setError(t('sync.zipIncomplete', { count: doc.missing.length }))
+      else toast(t('transfer.exported', { name }))
     } catch (cause) {
       setError(t('transfer.exportFailed', { message: message(cause) }))
     } finally {
