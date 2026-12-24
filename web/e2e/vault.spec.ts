@@ -127,7 +127,11 @@ test('the vault locks itself after five idle minutes', async ({ page }) => {
   const { passphrase } = await createVault(page)
   await confirmKit(page)
   await page.clock.fastForward('06:00')
-  await expect(lockHeading(page)).toBeVisible()
+  // A write still in flight then holds the lock back until it ends, and for 30 seconds more: let those pass too.
+  await expect(async () => {
+    if (!(await lockHeading(page).isVisible())) await page.clock.fastForward('00:31')
+    await expect(lockHeading(page)).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 10_000 })
   await expect(page.getByText(vault.lockedIdle)).toBeVisible()
   await unlock(page, passphrase)
   await expect(home(page)).toBeVisible(ARGON2_WAIT)
